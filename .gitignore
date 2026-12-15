@@ -53,3 +53,6 @@ uploads/
 # Local database files
 *.sqlite
 *.db
+
+# Local PR description drafts (keep docs/convention/pr.xx.md tracked)
+pr.[0-9]*.md
