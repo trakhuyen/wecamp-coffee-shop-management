@@ -1,0 +1,1 @@
+// Custom ApiError class
