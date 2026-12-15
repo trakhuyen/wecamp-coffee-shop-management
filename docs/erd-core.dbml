@@ -1,1 +1,81 @@
-// Core 6-table ERD (DBML)
+Project FreshBrew_Core_MVP {
+  database_type: 'PostgreSQL'
+  Note: 'FreshBrew - Core Inventory Management Schema (6 Tables for 2-Week Implementation)'
+}
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  full_name varchar(100) [not null]
+  email varchar(150) [unique, not null]
+  password_hash varchar(255) [null, note: 'NULL ở Phase 1 chưa làm Auth']
+  role varchar(20) [not null, default: 'STAFF', note: 'CHECK: OWNER | STAFF']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table categories {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(100) [unique, not null]
+  description text [null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table suppliers {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(150) [not null]
+  contact_person varchar(100) [null]
+  phone varchar(30) [null]
+  email varchar(150) [null]
+  notes text [null]
+  deleted_at timestamptz [null, note: 'Soft Delete: ẩn NCC cũ nhưng giữ vết lịch sử nhập hàng']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table units {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(20) [unique, not null, note: 'kg, L, pcs, bottle']
+  name varchar(50) [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table inventory_items {
+  id uuid [pk, default: `gen_random_uuid()`]
+  category_id uuid [not null, ref: > categories.id, note: 'ON DELETE RESTRICT']
+  default_supplier_id uuid [null, ref: > suppliers.id, note: 'ON DELETE RESTRICT (dùng Soft Delete cho suppliers)']
+  unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT']
+  sku varchar(50) [not null, note: 'Partial Unique Index WHERE deleted_at IS NULL']
+  name varchar(150) [not null]
+  current_stock numeric(12, 3) [not null, default: 0, note: 'CHECK (current_stock >= 0)']
+  reorder_level numeric(12, 3) [not null, default: 0, note: 'CHECK (reorder_level >= 0)']
+  unit_cost numeric(12, 2) [not null, default: 0, note: 'CHECK (unit_cost >= 0)']
+  deleted_at timestamptz [null, note: 'Soft Delete: giữ toàn vẹn lịch sử giao dịch']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    category_id [name: 'idx_items_category']
+    (current_stock, reorder_level) [name: 'idx_items_low_stock']
+  }
+}
+
+Table stock_movements {
+  id uuid [pk, default: `gen_random_uuid()`]
+  item_id uuid [not null, ref: > inventory_items.id, note: 'ON DELETE RESTRICT']
+  supplier_id uuid [null, ref: > suppliers.id, note: 'ON DELETE RESTRICT (lưu vết NCC của lô nhập)']
+  created_by uuid [not null, ref: > users.id, note: 'ON DELETE RESTRICT']
+  movement_type varchar(20) [not null, note: 'CHECK: IN | OUT | ADJUST']
+  reason varchar(50) [not null, note: 'CHECK: DELIVERY | DAILY_USAGE | WASTE | SPOILAGE | CORRECTION | INITIAL_STOCK']
+  quantity_delta numeric(12, 3) [not null, note: 'CHECK (quantity_delta <> 0)']
+  stock_before numeric(12, 3) [not null, note: 'CHECK (stock_before >= 0)']
+  stock_after numeric(12, 3) [not null, note: 'CHECK (stock_after >= 0)']
+  unit_cost_at_time numeric(12, 2) [null]
+  note text [null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (item_id, created_at) [name: 'idx_movements_item_date']
+    (movement_type, created_at) [name: 'idx_movements_type_date']
+  }
+}
