@@ -86,7 +86,7 @@ A RESTful backend service built with Node.js and Express.js. This server provide
 
 Make sure you have installed:
 
-- Node.js (v18+ recommended)
+- Node.js (v20+ recommended)
 - npm
 - Git
 
