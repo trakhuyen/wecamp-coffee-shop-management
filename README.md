@@ -41,6 +41,10 @@ A RESTful backend service built with Node.js and Express.js. This server provide
 │   │   │   ├── validate.js                 # Middleware to run Joi / express-validator
 │   │   │   └── errorHandler.js             # Centralized error handling and standardized JSON error responses
 │   │   ├── modules/                        # Bounded Contexts
+│   │   │   |── health/                     # GET /api/v1/health
+│   │   │   |   ├── health.routes.js          
+│   │   │   │   ├── health.controller.js      
+│   │   │   │   └── health.service.js  
 │   │   │   ├── items/                      # Task #4 (CRUD) & Task #20 (Restock Alert)
 │   │   │   │   ├── item.routes.js          # Routing + input validation schema
 │   │   │   │   ├── item.controller.js      # Get req, call service, return JSON
@@ -89,72 +93,65 @@ Make sure you have installed:
 - Node.js (v20+ recommended)
 - npm
 - Git
+- Docker Desktop (installed and running)
 
 ### Installation
 
 Clone the repository:
 
 ```bash
-git clone https://github.com/your-username/your-repo.git
-cd your-repo
-```
+git clone https://github.com/trakhuyen/wecamp-coffee-shop-management.git
+cd wecamp-coffee-shop-management
 
-Install dependencies:
+# Database (Schema & seed run on first start)
+docker compose up -d
 
-```bash
-npm install
-```
-
-Create a `.env` file in the project root:
-
-```env
-PORT=5000
-```
-
-## Running the Application
-
-### Development Mode
-
-```bash
+# Server: http://localhost:5000
+cd server
+npm ci
+cp .env.example .env
 npm run dev
 ```
+Check: http://localhost:5000/api/v1/health shows `"db": "connected"`.
 
-### Production Mode
+Tests: run `npm run test` in `server/`.
 
-```bash
-npm start
-```
-
-The API will be available at:
-
-```text
-http://localhost:5000
-```
-
-## Available Scripts
+Reset the database and re-run schema and seed (deletes local data):
 
 ```bash
-npm run dev
+docker compose down -v
+docker compose up -d
 ```
+> [!NOTE]
+>  If `docker compose up -d` fails with `failed to set up container networking`, port 5432 is probably already in use, for example by a database from another project.
+>
+> Check what's running:
+>
+> ```bash
+> docker ps
+> ```
+>
+> If you see another PostgreSQL container using 5432, stop it and start again:
+>
+> ``` bash 
+> docker stop [container-name]
+> docker compose up -d
+> ```
 
-Starts the server using Nodemon.
+## Environment Variables (server)
 
-```bash
-npm start
-```
-
-Starts the server using Node.js.
-
-## Environment Variables
+Copy `server/.env.example` to `server/.env`. Never commit `.env`.
 
 | Variable | Description |
 |-----------|-------------|
 | PORT | Server port number |
+| DATABASE_URL | PostgreSQL connection string |
 
 Example:
 
 ```env
 PORT=5000
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/coffee_shop_management"
 ```
 
 ## API Endpoints
