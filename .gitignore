@@ -6,6 +6,7 @@ server/node_modules/
 # Environment variables
 .env
 .env.*
+!.env.example
 client/.env
 server/.env
 
