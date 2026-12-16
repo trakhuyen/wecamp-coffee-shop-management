@@ -2,12 +2,15 @@ import express from "express";
 import cors from "cors";
 import errorHandler from "./middlewares/errorHandler.js";
 import ApiError from "./utils/apiError.js";
+import healthRouter from "./modules/health/health.routes.js" ;
+
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 app.get("/", (req, res) => res.json({sucess: true, data: {status: "ok"}}));
+app.use("/api/v1/health", healthRouter);
 
 app.use((req, res) => {
   throw new ApiError(404, "NOT_FOUND", "Route not found");
