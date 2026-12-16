@@ -1,11 +1,18 @@
 import express from "express";
 import cors from "cors";
+import errorHandler from "./middlewares/errorHandler.js";
+import ApiError from "./utils/apiError.js";
 
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.get("/", (req, res) => {  
-  res.json({"message": "API is running..."});
+
+app.get("/", (req, res) => res.json({sucess: true, data: {status: "ok"}}));
+
+app.use((req, res) => {
+  throw new ApiError(404, "NOT_FOUND", "Route not found");
 });
+
+app.use(errorHandler)
 
 export default app;
