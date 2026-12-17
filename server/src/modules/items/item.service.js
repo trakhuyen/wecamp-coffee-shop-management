@@ -45,7 +45,7 @@ export function toItem(row) {
   };
 }
 
-export async function listItems({ search, categoryId, status, sortBy, sortOrder, page, limit }) {
+export async function listItems({ search, categoryId, supplierId, status, sortBy, sortOrder, page, limit }) {
   const conditions = ["i.deleted_at IS NULL"];
   const params = [];
   const addParam = (value) => {
@@ -58,6 +58,7 @@ export async function listItems({ search, categoryId, status, sortBy, sortOrder,
     conditions.push(`(i.name ILIKE ${p} OR i.sku ILIKE ${p} OR c.name ILIKE ${p})`);
   }
   if (categoryId) conditions.push(`i.category_id = ${addParam(categoryId)}`);
+  if (supplierId) conditions.push(`i.default_supplier_id = ${addParam(supplierId)}`);
   if (status) conditions.push(`${STOCK_STATUS_SQL} = ${addParam(status)}`);
 
   const where = `WHERE ${conditions.join(" AND ")}`;
