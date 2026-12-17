@@ -1,5 +1,4 @@
-// #7 Inventory list. Route: /inventory
-// URL filters (?search=&categoryId=&status=) already work here; the filter bar UI comes in #12.
+// #7 Inventory list (+ #12 search / filter bar). Route: /inventory
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listItems } from '../api/items';
@@ -10,6 +9,7 @@ import PageHeader, { PageBody } from '../components/PageHeader';
 import Pagination, { rangeText } from '../components/Pagination';
 import { Card, EmptyState, ErrorState, Spinner } from '../components/States';
 import { useToast } from '../components/Toast';
+import ItemFilters from '../components/inventory/ItemFilters';
 import ItemTable from '../components/inventory/ItemTable';
 import useItemActions from '../components/inventory/useItemActions';
 
@@ -64,7 +64,7 @@ export default function Inventory() {
       />
       <PageBody>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex-1" />
+          <ItemFilters search={search} categoryId={categoryId} status={status} onChange={update} onReset={resetFilters} />
           <Button icon="plus" onClick={actions.openAdd}>
             Add ingredient
           </Button>
