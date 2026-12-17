@@ -2,7 +2,13 @@
 
 Tài liệu cho issue #9. Mục tiêu: các bạn Frontend (#6, #7, #8, #12, #14) dùng chung một khung trang và một bộ component, không tự viết lại nút, modal, badge, toast.
 
-Wireframe Figma: _(dán link "FreshBrew – UI Wireframes (v0.1)" tại đây)_
+Wireframe Figma: [FreshBrew – UI Wireframes (v0.1)](https://www.figma.com/design/iuFeXhLjkg10Tw4EhrsQva/FreshBrew-%E2%80%93-UI-Wireframes--v0.1-?node-id=1-3)
+
+| Trang Figma | Nội dung |
+| --- | --- |
+| `1. Design System` | Màu, chữ, nút, badge, ô nhập (nguồn của token trong `client/src/index.css`) |
+| `2. Screens` | 01 Dashboard · 02 Ingredients list (+ 02b lọc "Needs restock") · 03 Ingredient detail + history · 04 Stock in / out (+ 04b prefilled từ alert) · 05 Usage history + search · 06 Add / Edit modal · 07 Suppliers · 08 Login (bonus) · Dashboard empty & edge states |
+| `3. Mobile` | Bố cục màn hình nhỏ |
 
 ## 1. Thêm một trang mới
 
