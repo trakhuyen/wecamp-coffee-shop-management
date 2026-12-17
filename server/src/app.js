@@ -9,7 +9,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.get("/", (req, res) => res.json({sucess: true, data: {status: "ok"}}));
+app.get("/", (req, res) => res.json({success: true, data: {status: "ok"}}));
 app.use("/api/v1/health", healthRouter);
 
 app.use((req, res) => {
