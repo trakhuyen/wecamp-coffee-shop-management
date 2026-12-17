@@ -123,6 +123,14 @@ describe("GET /api/v1/items", () => {
     expect(params.slice(0, 2)).toEqual([ROW.category_id, "OUT"]);
   });
 
+  it("filters by default supplier", async () => {
+    const supplierId = "8b1c9d1e-4444-4a2b-9c3d-000000000004";
+    await request(app).get(`/api/v1/items?supplierId=${supplierId}`);
+    const [sql, params] = listCall();
+    expect(sql).toContain("i.default_supplier_id = $1");
+    expect(params[0]).toBe(supplierId);
+  });
+
   it("sorts by the mapped column with a stable tie-breaker", async () => {
     await request(app).get("/api/v1/items?sortBy=currentStock&sortOrder=desc");
     expect(listCall()[0]).toContain("ORDER BY i.current_stock DESC, i.id ASC");
