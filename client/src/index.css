@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Design tokens taken from the Figma file "FreshBrew – UI Wireframes (v0.1)". */
+@theme {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+
+  /* Maroon brand (sidebar, primary buttons, hero card) */
+  --color-brand-50: #fbf1f0;
+  --color-brand-100: #f3dedc;
+  --color-brand-500: #8e2a30;
+  --color-brand-600: #7a2128;
+  --color-brand-700: #6e1d23;
+  --color-brand-800: #5a161b;
+
+  /* Cream background + borders */
+  --color-cream-50: #fdfaf5;
+  --color-cream-100: #f8f1e7;
+  --color-cream-200: #efe3d2;
+  --color-cream-300: #e4d4be;
+
+  /* Text */
+  --color-ink-900: #2a1a17;
+  --color-ink-700: #4a3833;
+  --color-ink-500: #7d6c66;
+  --color-ink-400: #a3948e;
+
+  /* Pastel tones used by cards and badges */
+  --color-ok-bg: #e2efe5;
+  --color-ok-fg: #2f6b45;
+  --color-low-bg: #f8ebc4;
+  --color-low-fg: #8a6412;
+  --color-out-bg: #f4dcda;
+  --color-out-fg: #a3262a;
+  --color-info-bg: #e1e8f5;
+  --color-info-fg: #34508f;
+}
+
+@layer base {
+  body {
+    @apply bg-cream-100 font-sans text-ink-900 antialiased;
+  }
+}
