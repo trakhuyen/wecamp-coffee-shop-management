@@ -5,42 +5,74 @@ Phase 1 MVP inventory management backend and frontend built with Node.js, Expres
 ## Tech Stack
 
 - **Database:** PostgreSQL 16 (Docker Compose)
-- **Backend (`server/`):** Node.js (v18+, ES Modules), Express 5, `pg` (node-postgres), `dotenv`, `cors`
+- **Backend (`server/`):** Node.js (v20+, ES Modules), Express 5, `pg` (node-postgres), `joi`, `dotenv`, `cors`
 - **Frontend (`client/`):** ReactJS
 
-## Project Structure
+<details>
+<summary> Project Structure </summary>
 
 ```text
-wecamp-coffee-shop-management/
-├── docker-compose.yml                  # PostgreSQL 16 local container
-├── docs/
-│   ├── PROJECT_CONTEXT.md              # Architecture & technical specification
-│   ├── erd-core.dbml                   # Phase 1: 6 core tables ERD
-│   └── convention/                     # Branching, commits, code-style, testing, PR conventions
-├── server/
-│   ├── .env.example                    # Backend environment template
-│   ├── database/
-│   │   ├── migrations/
-│   │   │   └── 001_init_core_schema.sql
-│   │   └── seeds/
-│   │       └── 001_dev_seed.sql
+├── client/                                 # ReactJS Frontend (SPA)
+│   ├── public/
 │   ├── src/
-│   │   ├── app.js
-│   │   ├── server.js
-│   │   └── config/
-│   │       └── db.js                   # pg Pool + NUMERIC (OID 1700) parser
-│   └── tests/
-│       └── integration/                # PostgreSQL integration tests
-└── client/                             # React SPA
+│   │   ├── api/                            # Axios instance & REST API calls
+│   │   ├── components/                     # Shared UI (Layout, Modal, Toast, StatusBadge)
+│   │   ├── pages/                          # 3 core pages: Dashboard.jsx, Inventory.jsx, History.jsx
+│   │   ├── utils/                          # Datetime and currency format
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── .env.example
+│   └── package.json
+│
+├── server/
+│   ├── database/                           # DB schema & seed data
+│   │   ├── migrations/
+│   │   │   └── 001_init_core_schema.sql    # DDL with 6 tables, PK/FK, CHECK constraints, Indexes
+│   │   └── seeds/
+│   │       └── 001_dev_seed.sql            # Seed data for demo (Owner, Categories, Suppliers, Items, Logs)
+│   ├── src/
+│   │   ├── config/
+│   │   │   └── db.js                       # PostgreSQL Pool (pg) + parseFloat for NUMERIC
+│   │   ├── middlewares/
+│   │   │   ├── validate.js                 # Joi request validation middleware
+│   │   │   └── errorHandler.js             # Centralized error handling and standardized JSON error responses
+│   │   ├── modules/                        # Bounded Contexts
+│   │   │   ├── health/                     # GET /api/v1/health
+│   │   │   ├── items/                      # CRUD, soft delete, low-stock alerts
+│   │   │   ├── movements/                  # IN, OUT, ADJUST (transaction + FOR UPDATE + WAC)
+│   │   │   ├── dashboard/                  # Summary analytics queries and 7/30-day trend charts
+│   │   │   └── master-data/                # Categories, Suppliers, Units lookup
+│   │   ├── utils/
+│   │   │   ├── stockStatus.js              # computeStockStatus(currentStock, reorderLevel)
+│   │   │   └── apiError.js                 # Custom Error class (400, 404, 409)
+│   │   ├── app.js                          # Express app setup and /api/v1 routes
+│   │   └── server.js                       # Listen to PORT & test PostgreSQL connections
+│   ├── tests/                              # Jest + Supertest unit & integration tests
+│   ├── .env.example
+│   ├── package.json
+│   └── package-lock.json
+│
+├── docs/                                   # Architecture, conventions & ERD
+│   ├── PROJECT_CONTEXT.md                  # Single source of truth for technical specs
+│   ├── erd-core.dbml                       # DBML schema for the 6 official tables
+│   ├── erd-scalability.dbml                # DBML schema for Phase 2 reference only
+│   └── database-architecture.md
+│
+├── docker-compose.yml                      # Local PostgreSQL 16 with auto-init migrations & seed
+├── .gitignore
+├── LICENSE
+└── README.md
 ```
+
+</details>
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js v18+ and npm
-- Docker & Docker Compose
+- Node.js (v20+ recommended) and npm
 - Git
+- Docker Desktop (installed and running)
 
 ### 1. Environment Setup
 
@@ -66,6 +98,8 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/freshbrew
 
 ### 2. Start PostgreSQL 16 (Docker Compose)
 
+Schema and seed scripts run automatically on first container initialization:
+
 ```powershell
 docker compose up -d
 docker compose ps
@@ -73,13 +107,16 @@ docker compose ps
 
 Verify container `freshbrew_db` shows status `Up (healthy)`.
 
-Useful Docker commands:
-- Stop container (keeps volume data): `docker compose down`
-- Stop and wipe local database volume: `docker compose down -v`
+Reset the database and re-run schema & seed (deletes local data):
 
-### 3. Run Database Migration
+```powershell
+docker compose down -v
+docker compose up -d
+```
 
-Execute `001_init_core_schema.sql` against the running PostgreSQL 16 container:
+### 3. Run Database Migration Manually (If Needed)
+
+If the volume was already created before adding `001_init_core_schema.sql`, apply the migration manually:
 
 - **PowerShell:**
   ```powershell
@@ -102,9 +139,9 @@ npm install
 npm run dev
 ```
 
-The API server runs at `http://localhost:5000`.
+The API server runs at `http://localhost:5000` (check `http://localhost:5000/api/v1/health`).
 
-### 5. Run Integration Tests
+### 5. Run Tests
 
 Ensure PostgreSQL 16 is running (`docker compose up -d`). Integration tests automatically target a separate `freshbrew_test` database (or `TEST_DATABASE_URL` if set) so dev data is untouched:
 

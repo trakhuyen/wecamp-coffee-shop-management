@@ -10,6 +10,7 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
+// Without a listener, an idle-client error (e.g. Postgres restarts) crashes the process.
 pool.on('error', (err) => {
   console.error('Unexpected PostgreSQL pool error:', err);
 });
