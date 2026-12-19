@@ -1,21 +1,17 @@
-# WeCamp Capstone Project - Coffee Shop Management
-# Backend
+# FreshBrew — Coffee Shop Inventory Management
 
-A RESTful backend service built with Node.js and Express.js. This server provides API endpoints, middleware handling, environment configuration, and a scalable project structure for future development.
+Phase 1 MVP inventory management backend and frontend built with Node.js, Express 5, PostgreSQL 16 (via Docker Compose), and React.
 
 ## Tech Stack
 
-- Node.js
-- Express.js
-- CORS
-- dotenv
-- Nodemon
-- Git & GitHub
+- **Database:** PostgreSQL 16 (Docker Compose)
+- **Backend (`server/`):** Node.js (v20+, ES Modules), Express 5, `pg` (node-postgres), `joi`, `dotenv`, `cors`
+- **Frontend (`client/`):** ReactJS
 
 <details>
 <summary> Project Structure </summary>
 
-```
+```text
 ├── client/                                 # ReactJS Frontend (SPA)
 │   ├── public/
 │   ├── src/
@@ -28,7 +24,7 @@ A RESTful backend service built with Node.js and Express.js. This server provide
 │   ├── .env.example
 │   └── package.json
 │
-├── server/                                 
+├── server/
 │   ├── database/                           # DB schema & seed data
 │   │   ├── migrations/
 │   │   │   └── 001_init_core_schema.sql    # DDL with 6 tables, PK/FK, CHECK constraints, Indexes
@@ -38,48 +34,34 @@ A RESTful backend service built with Node.js and Express.js. This server provide
 │   │   ├── config/
 │   │   │   └── db.js                       # PostgreSQL Pool (pg) + parseFloat for NUMERIC
 │   │   ├── middlewares/
-│   │   │   ├── validate.js                 # Middleware to run Joi / express-validator
+│   │   │   ├── validate.js                 # Joi request validation middleware
 │   │   │   └── errorHandler.js             # Centralized error handling and standardized JSON error responses
 │   │   ├── modules/                        # Bounded Contexts
-│   │   │   |── health/                     # GET /api/v1/health
-│   │   │   |   ├── health.routes.js          
-│   │   │   │   ├── health.controller.js      
-│   │   │   │   └── health.service.js  
-│   │   │   ├── items/                      # Task #4 (CRUD) & Task #20 (Restock Alert)
-│   │   │   │   ├── item.routes.js          # Routing + input validation schema
-│   │   │   │   ├── item.controller.js      # Get req, call service, return JSON
-│   │   │   │   └── item.service.js         # Business logic + SQL queries (CRUD, Soft delete, Low-stock)
-│   │   │   ├── movements/                  # IN, OUT, ADJUST
-│   │   │   │   ├── movement.routes.js
-│   │   │   │   ├── movement.controller.js
-│   │   │   │   └── movement.service.js     # Transaction BEGIN/COMMIT + FOR UPDATE + WAC
-│   │   │   ├── dashboard/                  # Task #13 (Stats API: low stock, most used, stock value)
-│   │   │   │   ├── dashboard.routes.js
-│   │   │   │   ├── dashboard.controller.js
-│   │   │   │   └── dashboard.service.js    # Summary analytics queries and 7/30-day trend charts
-│   │   │   └── master-data/                # API to get Categories, Suppliers, Units
-│   │   │       └── master.routes.js        # Merge routes and dropdown queries into one file
+│   │   │   ├── health/                     # GET /api/v1/health
+│   │   │   ├── items/                      # CRUD, soft delete, low-stock alerts
+│   │   │   ├── movements/                  # IN, OUT, ADJUST (transaction + FOR UPDATE + WAC)
+│   │   │   ├── dashboard/                  # Summary analytics queries and 7/30-day trend charts
+│   │   │   └── master-data/                # Categories, Suppliers, Units lookup
 │   │   ├── utils/
-│   │   │   ├── stockStatus.js              # Function computeStockStatus(currentStock, reorderLevel)
+│   │   │   ├── stockStatus.js              # computeStockStatus(currentStock, reorderLevel)
 │   │   │   └── apiError.js                 # Custom Error class (400, 404, 409)
-│   │   ├── app.js                          # Initialize Express, configure middleware, and register /api/v1 routes
+│   │   ├── app.js                          # Express app setup and /api/v1 routes
 │   │   └── server.js                       # Listen to PORT & test PostgreSQL connections
-│   ├── tests/                              # Jest + Supertest test các luồng API chính
+│   ├── tests/                              # Jest + Supertest unit & integration tests
 │   ├── .env.example
 │   ├── package.json
 │   └── package-lock.json
 │
-├── docs/                                   # Architecture & ERD
+├── docs/                                   # Architecture, conventions & ERD
+│   ├── PROJECT_CONTEXT.md                  # Single source of truth for technical specs
 │   ├── erd-core.dbml                       # DBML schema for the 6 official tables
-│   ├── erd-scalability.dbml                # DBML schema for 11 extended tables (Q&A support)
-│   ├── database-architecture.md            # Database specification and business rule context for the team and Cursor
-│   └── diagrams/                           # PNG/SVG (ERD, System Architecture, Data Flow)
+│   ├── erd-scalability.dbml                # DBML schema for Phase 2 reference only
+│   └── database-architecture.md
 │
-├── docker-compose.yml                      # Configure local PostgreSQL 16 with automated migrations and seed data
+├── docker-compose.yml                      # Local PostgreSQL 16 with auto-init migrations & seed
 ├── .gitignore
 ├── LICENSE
-├── README.md                               # Setup and local run guide (under 10 minutes)
-└── Product Requirements & Specification.docx
+└── README.md
 ```
 
 </details>
@@ -88,130 +70,85 @@ A RESTful backend service built with Node.js and Express.js. This server provide
 
 ### Prerequisites
 
-Make sure you have installed:
-
-- Node.js (v20+ recommended)
-- npm
+- Node.js (v20+ recommended) and npm
 - Git
 - Docker Desktop (installed and running)
 
-### Installation
+### 1. Environment Setup
 
-Clone the repository:
+Create `server/.env` from `server/.env.example`:
 
-```bash
-git clone https://github.com/trakhuyen/wecamp-coffee-shop-management.git
-cd wecamp-coffee-shop-management
+- **PowerShell:**
+  ```powershell
+  Copy-Item server/.env.example server/.env
+  ```
+- **Bash:**
+  ```bash
+  cp server/.env.example server/.env
+  ```
 
-# Database (Schema & seed run on first start)
-docker compose up -d
-
-# Server: http://localhost:5000
-cd server
-npm ci
-cp .env.example .env
-npm run dev
-```
-Check: http://localhost:5000/api/v1/health shows `"db": "connected"`.
-
-Tests: run `npm run test` in `server/`.
-
-Reset the database and re-run schema and seed (deletes local data):
-
-```bash
-docker compose down -v
-docker compose up -d
-```
-> [!NOTE]
->  If `docker compose up -d` fails with `failed to set up container networking`, port 5432 is probably already in use, for example by a database from another project.
->
-> Check what's running:
->
-> ```bash
-> docker ps
-> ```
->
-> If you see another PostgreSQL container using 5432, stop it and start again:
->
-> ``` bash 
-> docker stop [container-name]
-> docker compose up -d
-> ```
-
-## Environment Variables (server)
-
-Copy `server/.env.example` to `server/.env`. Never commit `.env`.
-
-| Variable | Description |
-|-----------|-------------|
-| PORT | Server port number |
-| DATABASE_URL | PostgreSQL connection string |
-
-Example:
+Default `server/.env`:
 
 ```env
 PORT=5000
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/coffee_shop_management"
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/freshbrew
 ```
 
-## API Endpoints
+> **Port 5432 already in use?** Create a `.env` file in the repository root with `POSTGRES_PORT=5433` and update the port in `server/.env` (`DATABASE_URL=postgres://postgres:postgres@localhost:5433/freshbrew`). Both `.env` files are git-ignored.
 
-## Architecture
+### 2. Start PostgreSQL 16 (Docker Compose)
 
-The project follows a layered architecture:
+Schema and seed scripts run automatically on first container initialization:
 
-```text
-Route
- ↓
-Controller
- ↓
-Service
- ↓
-Database
+```powershell
+docker compose up -d
+docker compose ps
 ```
 
-### Responsibilities
+Verify container `freshbrew_db` shows status `Up (healthy)`.
 
-**Routes**
-- Define API endpoints
-- Forward requests to controllers
+Reset the database and re-run schema & seed (deletes local data):
 
-**Controllers**
-- Handle HTTP requests and responses
-
-**Services**
-- Contain business logic
-
-**Models**
-- Define data schemas
-
-**Middlewares**
-- Authentication
-- Validation
-- Error handling
-- Logging
-
-## Git Workflow
-
-```bash
-git checkout -b feature/new-feature
-
-git add .
-git commit -m "Add new feature"
-
-git push origin feature/new-feature
+```powershell
+docker compose down -v
+docker compose up -d
 ```
 
-## Future Improvements
+### 3. Run Database Migration Manually (If Needed)
 
-- JWT Authentication
-- Password Hashing with bcrypt
-- Request Validation
-- File Uploads
-- Redis Caching
-- API Documentation (Swagger)
-- Automated Testing
-- Docker Support
+If the volume was already created before adding `001_init_core_schema.sql`, apply the migration manually:
+
+- **PowerShell:**
+  ```powershell
+  Get-Content -Raw server/database/migrations/001_init_core_schema.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew
+  docker compose exec -T postgres psql -U postgres -d freshbrew -c "\dt"
+  ```
+- **Bash:**
+  ```bash
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew < server/database/migrations/001_init_core_schema.sql
+  docker compose exec -T postgres psql -U postgres -d freshbrew -c "\dt"
+  ```
+
+Expected tables: `users`, `categories`, `suppliers`, `units`, `inventory_items`, `stock_movements`.
+
+### 4. Install Dependencies & Run Backend
+
+```powershell
+cd server
+npm install
+npm run dev
+```
+
+The API server runs at `http://localhost:5000` (check `http://localhost:5000/api/v1/health`).
+
+### 5. Run Tests
+
+Ensure PostgreSQL 16 is running (`docker compose up -d`). Integration tests automatically target a separate `freshbrew_test` database (or `TEST_DATABASE_URL` if set) so dev data is untouched:
+
+```powershell
+cd server
+npm run test:int
+```
 
 ## License
 

@@ -4,9 +4,15 @@
   "description": "Backend for the capstone project",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --passWithNoTests",
+    "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js tests/unit --passWithNoTests",
+    "test:int": "node --experimental-vm-modules node_modules/jest/bin/jest.js tests/integration",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "transform": {}
   },
   "keywords": [
     "nodejs",
