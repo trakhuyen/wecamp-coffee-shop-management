@@ -24,3 +24,13 @@ export async function updateSupplier(req, res) {
   const data = await masterService.updateSupplier(req.validate.params.id, req.validate.body);
   res.json({ success: true, data });
 }
+
+export async function deleteSupplier(req, res) {
+  const data = await masterService.deleteSupplier(req.validate.params.id);
+  res.json({ success: true, data });
+}
+
+export async function deleteCategory(req, res) {
+  const data = await masterService.deleteCategory(req.validate.params.id);
+  res.json({ success: true, data });
+}

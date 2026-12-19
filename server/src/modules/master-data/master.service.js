@@ -1,6 +1,8 @@
 import pool from "../../config/db.js";
 import ApiError from "../../utils/apiError.js";
 
+const PG_FOREIGN_KEY_VIOLATION = "23503";
+
 const SUPPLIER_COLUMNS =
   "id, name, contact_person, phone, email, notes, created_at, updated_at";
 
@@ -85,4 +87,30 @@ export async function updateSupplier(id, changes) {
   );
   if (rows.length === 0) throw new ApiError(404, "NOT_FOUND", "Supplier not found");
   return toSupplier(rows[0]);
+}
+
+export async function deleteSupplier(id) {
+  const { rows } = await pool.query(
+    `UPDATE suppliers
+     SET deleted_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND deleted_at IS NULL
+     RETURNING id, deleted_at`,
+    [id]
+  );
+  if (rows.length === 0) throw new ApiError(404, "NOT_FOUND", "Supplier not found");
+  return { id: rows[0].id, deletedAt: rows[0].deleted_at };
+}
+
+export async function deleteCategory(id) {
+  let result;
+  try {
+    result = await pool.query("DELETE FROM categories WHERE id = $1 RETURNING id", [id]);
+  } catch (err) {
+    if (err.code === PG_FOREIGN_KEY_VIOLATION) {
+      throw new ApiError(409, "RESOURCE_IN_USE", "Category is still used by inventory items");
+    }
+    throw err;
+  }
+  if (result.rows.length === 0) throw new ApiError(404, "NOT_FOUND", "Category not found");
+  return { id: result.rows[0].id };
 }

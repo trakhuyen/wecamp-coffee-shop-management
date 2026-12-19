@@ -148,3 +148,29 @@ describe("supplier write validation", () => {
     expectValidationError(await request(app).put("/api/v1/suppliers/abc").send({ name: "A" }));
   });
 });
+
+describe("master data delete endpoints", () => {
+  it.each(["suppliers", "categories"])(
+    "rejects DELETE /%s/:id when the id is not a UUID",
+    async (resource) => {
+      const res = await request(app).delete(`/api/v1/${resource}/abc`);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
+
+  it("returns 500 when deleting a category fails for a reason other than a foreign key", async () => {
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
+    query.mockRejectedValue(new Error("connection lost"));
+
+    const res = await request(app).delete(
+      "/api/v1/categories/8b1c9d1e-1111-4a2b-9c3d-000000000001"
+    );
+    log.mockRestore();
+
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+  });
+});

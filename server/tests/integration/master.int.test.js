@@ -221,3 +221,113 @@ describe("PUT /suppliers/:id", () => {
     expect(rows[0].name).toBe("PackCo");
   });
 });
+
+const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
+
+async function insertItem({ deleted = false } = {}) {
+  const { rows: [category] } = await pool.query(
+    "INSERT INTO categories (name) VALUES ('Coffee Beans') RETURNING id"
+  );
+  const { rows: [unit] } = await pool.query(
+    "INSERT INTO units (code, name) VALUES ('kg', 'Kilogram') RETURNING id"
+  );
+  const { rows: [supplier] } = await pool.query(
+    "INSERT INTO suppliers (name) VALUES ('Highland Roasters') RETURNING id"
+  );
+  const { rows: [item] } = await pool.query(
+    `INSERT INTO inventory_items (category_id, unit_id, default_supplier_id, sku, name, deleted_at)
+     VALUES ($1, $2, $3, 'CF-ARA', 'Arabica Beans', $4)
+     RETURNING id`,
+    [category.id, unit.id, supplier.id, deleted ? new Date() : null]
+  );
+  return { itemId: item.id, categoryId: category.id, supplierId: supplier.id };
+}
+
+describe("DELETE /suppliers/:id", () => {
+  it("hides the supplier from the list but keeps the row and item references", async () => {
+    const { itemId, supplierId } = await insertItem();
+
+    const res = await request(app).delete(`/api/v1/suppliers/${supplierId}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      data: { id: supplierId, deletedAt: expect.any(String) },
+    });
+
+    const list = await request(app).get("/api/v1/suppliers");
+    expect(list.body.data).toEqual([]);
+
+    const { rows: suppliers } = await pool.query(
+      "SELECT name, deleted_at, updated_at FROM suppliers WHERE id = $1",
+      [supplierId]
+    );
+    expect(suppliers[0].name).toBe("Highland Roasters");
+    expect(suppliers[0].deleted_at.toISOString()).toBe(res.body.data.deletedAt);
+    expect(suppliers[0].updated_at).toEqual(suppliers[0].deleted_at);
+
+    const { rows: items } = await pool.query(
+      "SELECT default_supplier_id FROM inventory_items WHERE id = $1",
+      [itemId]
+    );
+    expect(items[0].default_supplier_id).toBe(supplierId);
+  });
+
+  it("returns 404 on a second delete and keeps the original deletedAt", async () => {
+    const { supplierId } = await insertItem();
+    const first = await request(app).delete(`/api/v1/suppliers/${supplierId}`);
+
+    const second = await request(app).delete(`/api/v1/suppliers/${supplierId}`);
+
+    expect(second.status).toBe(404);
+    expect(second.body.error.code).toBe("NOT_FOUND");
+    const { rows } = await pool.query("SELECT deleted_at FROM suppliers WHERE id = $1", [
+      supplierId,
+    ]);
+    expect(rows[0].deleted_at.toISOString()).toBe(first.body.data.deletedAt);
+  });
+
+  it("returns 404 for an unknown supplier", async () => {
+    const res = await request(app).delete(`/api/v1/suppliers/${UNKNOWN_ID}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("DELETE /categories/:id", () => {
+  it("permanently deletes an unused category", async () => {
+    const { rows: [category] } = await pool.query(
+      "INSERT INTO categories (name) VALUES ('Tea') RETURNING id"
+    );
+
+    const res = await request(app).delete(`/api/v1/categories/${category.id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: { id: category.id } });
+    const { rowCount } = await pool.query("SELECT 1 FROM categories WHERE id = $1", [category.id]);
+    expect(rowCount).toBe(0);
+  });
+
+  it.each([
+    ["an active item", false],
+    ["a soft-deleted item", true],
+  ])("returns 409 RESOURCE_IN_USE when %s uses the category", async (_case, deleted) => {
+    const { categoryId } = await insertItem({ deleted });
+
+    const res = await request(app).delete(`/api/v1/categories/${categoryId}`);
+
+    expect(res.status).toBe(409);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe("RESOURCE_IN_USE");
+    const { rowCount } = await pool.query("SELECT 1 FROM categories WHERE id = $1", [categoryId]);
+    expect(rowCount).toBe(1);
+  });
+
+  it("returns 404 for an unknown category", async () => {
+    const res = await request(app).delete(`/api/v1/categories/${UNKNOWN_ID}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+  });
+});
