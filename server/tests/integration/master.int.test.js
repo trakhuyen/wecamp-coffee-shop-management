@@ -113,3 +113,111 @@ describe("master data list endpoints", () => {
     });
   });
 });
+
+describe("POST /suppliers", () => {
+  it("creates a supplier and returns it in the list", async () => {
+    const body = {
+      name: "  Highland Roasters  ",
+      contactPerson: "An Nguyen",
+      phone: "0900000000",
+      email: "an@highland.vn",
+      notes: "Delivers on Mondays",
+    };
+
+    const res = await request(app).post("/api/v1/suppliers").send(body);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      success: true,
+      data: {
+        ...body,
+        name: "Highland Roasters",
+        id: expect.any(String),
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      },
+    });
+
+    const list = await request(app).get("/api/v1/suppliers");
+    expect(list.body.data).toEqual([res.body.data]);
+  });
+
+  it("stores omitted and empty optional fields as NULL", async () => {
+    const res = await request(app)
+      .post("/api/v1/suppliers")
+      .send({ name: "PackCo", phone: "", email: null });
+
+    expect(res.status).toBe(201);
+    const { rows } = await pool.query(
+      "SELECT contact_person, phone, email, notes FROM suppliers WHERE id = $1",
+      [res.body.data.id]
+    );
+    expect(rows).toEqual([{ contact_person: null, phone: null, email: null, notes: null }]);
+  });
+
+  it("allows two suppliers with the same name", async () => {
+    await request(app).post("/api/v1/suppliers").send({ name: "PackCo" }).expect(201);
+    await request(app).post("/api/v1/suppliers").send({ name: "PackCo" }).expect(201);
+  });
+});
+
+describe("PUT /suppliers/:id", () => {
+  async function insertSupplier({ deleted = false } = {}) {
+    const { rows } = await pool.query(
+      `INSERT INTO suppliers (name, contact_person, phone, deleted_at, updated_at)
+       VALUES ('PackCo', 'Binh Tran', '0911111111', $1, NOW() - INTERVAL '1 day')
+       RETURNING id, updated_at`,
+      [deleted ? new Date() : null]
+    );
+    return rows[0];
+  }
+
+  it("updates only the fields that were sent and refreshes updatedAt", async () => {
+    const { id, updated_at: before } = await insertSupplier();
+
+    const res = await request(app)
+      .put(`/api/v1/suppliers/${id}`)
+      .send({ contactPerson: "Chi Le", email: "chi@packco.vn" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      id,
+      name: "PackCo",
+      contactPerson: "Chi Le",
+      phone: "0911111111",
+      email: "chi@packco.vn",
+      notes: null,
+    });
+    expect(new Date(res.body.data.updatedAt).getTime()).toBeGreaterThan(before.getTime());
+  });
+
+  it("clears optional fields sent as null or an empty string", async () => {
+    const { id } = await insertSupplier();
+
+    const res = await request(app)
+      .put(`/api/v1/suppliers/${id}`)
+      .send({ contactPerson: null, phone: "" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ name: "PackCo", contactPerson: null, phone: null });
+  });
+
+  it("returns 404 for an unknown supplier", async () => {
+    const res = await request(app)
+      .put("/api/v1/suppliers/00000000-0000-4000-8000-000000000000")
+      .send({ name: "Nobody" });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("returns 404 for a soft-deleted supplier and leaves it unchanged", async () => {
+    const { id } = await insertSupplier({ deleted: true });
+
+    const res = await request(app).put(`/api/v1/suppliers/${id}`).send({ name: "Changed" });
+
+    expect(res.status).toBe(404);
+    const { rows } = await pool.query("SELECT name FROM suppliers WHERE id = $1", [id]);
+    expect(rows[0].name).toBe("PackCo");
+  });
+});

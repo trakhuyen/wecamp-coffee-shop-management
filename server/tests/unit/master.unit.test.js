@@ -106,3 +106,45 @@ describe("master data list endpoints", () => {
     });
   });
 });
+
+describe("supplier write validation", () => {
+  const SUPPLIER_ID = "8b1c9d1e-1111-4a2b-9c3d-000000000001";
+  const expectValidationError = (res) => {
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    expect(query).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ["name is missing", { phone: "0900000000" }],
+    ["name is blank", { name: "   " }],
+    ["name is null", { name: null }],
+    ["name is longer than 150 characters", { name: "a".repeat(151) }],
+    ["contactPerson is longer than 100 characters", { name: "A", contactPerson: "a".repeat(101) }],
+    ["phone is longer than 30 characters", { name: "A", phone: "1".repeat(31) }],
+    ["email is malformed", { name: "A", email: "not-an-email" }],
+    ["email is longer than 150 characters", { name: "A", email: `a@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(40)}.com` }],
+    ["an unknown field is sent", { name: "A", deletedAt: null }],
+  ])("rejects POST /suppliers when %s", async (_case, body) => {
+    expectValidationError(await request(app).post("/api/v1/suppliers").send(body));
+  });
+
+  it("rejects POST /suppliers without a body", async () => {
+    expectValidationError(await request(app).post("/api/v1/suppliers"));
+  });
+
+  it.each([
+    ["the body is empty", {}],
+    ["name is null", { name: null }],
+    ["name is blank", { name: "" }],
+    ["email is malformed", { email: "not-an-email" }],
+    ["an unknown field is sent", { id: SUPPLIER_ID }],
+  ])("rejects PUT /suppliers/:id when %s", async (_case, body) => {
+    expectValidationError(await request(app).put(`/api/v1/suppliers/${SUPPLIER_ID}`).send(body));
+  });
+
+  it("rejects PUT /suppliers/:id when the id is not a UUID", async () => {
+    expectValidationError(await request(app).put("/api/v1/suppliers/abc").send({ name: "A" }));
+  });
+});

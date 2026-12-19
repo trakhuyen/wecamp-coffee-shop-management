@@ -14,3 +14,13 @@ export async function listSuppliers(req, res) {
   const data = await masterService.listSuppliers();
   res.json({ success: true, data });
 }
+
+export async function createSupplier(req, res) {
+  const data = await masterService.createSupplier(req.validate.body);
+  res.status(201).json({ success: true, data });
+}
+
+export async function updateSupplier(req, res) {
+  const data = await masterService.updateSupplier(req.validate.params.id, req.validate.body);
+  res.json({ success: true, data });
+}
