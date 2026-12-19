@@ -4,7 +4,8 @@ import Dashboard from './pages/Dashboard';
 import Inventory from './pages/Inventory';
 import ItemDetail from './pages/ItemDetail';
 import History from './pages/History';
-import PageHeader, { PageBody } from './components/PageHeader';
+import Suppliers from './pages/Suppliers';
+import { PageBody } from './components/PageHeader';
 import { Card, EmptyState } from './components/States';
 
 const home = (
@@ -13,7 +14,6 @@ const home = (
   </Link>
 );
 
-// Routes from #9: /, /inventory, /inventory/:id, /history, /suppliers (+ 404 fallback).
 export default function App() {
   return (
     <Routes>
@@ -22,19 +22,8 @@ export default function App() {
         <Route path="inventory" element={<Inventory />} />
         <Route path="inventory/:id" element={<ItemDetail />} />
         <Route path="history" element={<History />} />
-        <Route
-          path="suppliers"
-          element={
-            <>
-              <PageHeader title="Suppliers" />
-              <PageBody>
-                <Card>
-                  <EmptyState icon="truck" title="Suppliers page is coming in #6" action={home} />
-                </Card>
-              </PageBody>
-            </>
-          }
-        />
+        <Route path="suppliers" element={<Suppliers />} />
+
         <Route
           path="*"
           element={
