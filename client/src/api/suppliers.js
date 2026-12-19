@@ -3,21 +3,47 @@ import { mockDb } from './mock/db';
 
 const MOCK_STORAGE_KEY = 'wecamp_mock_suppliers';
 
-const getId = (supplier) => supplier?.id ?? supplier?._id;
+function supplierId(supplier) {
+  return supplier?.id ?? supplier?._id;
+}
 
-const isActive = (supplier) =>
-  supplier?.active !== false &&
-  supplier?.isActive !== false &&
-  supplier?.is_active !== false;
+function isActive(supplier) {
+  return (
+    supplier?.active !== false &&
+    supplier?.isActive !== false &&
+    supplier?.is_active !== false &&
+    !supplier?.deletedAt &&
+    !supplier?.deleted_at
+  );
+}
 
-function normaliseRows(payload) {
+function normalizeSupplier(supplier) {
+  if (!supplier) return supplier;
+
+  return {
+    ...supplier,
+    id: supplierId(supplier),
+    name: supplier.name ?? '',
+    contactPerson:
+      supplier.contactPerson ??
+      supplier.contact_person ??
+      '',
+    phone: supplier.phone ?? '',
+    email: supplier.email ?? '',
+    notes: supplier.notes ?? '',
+  };
+}
+
+function normalizeRows(payload) {
   const data = payload?.data ?? payload;
 
   const rows = Array.isArray(data)
     ? data
     : data?.items ?? data?.rows ?? [];
 
-  return rows.filter(isActive);
+  return rows
+    .map(normalizeSupplier)
+    .filter(isActive);
 }
 
 async function readMockSuppliers() {
@@ -33,43 +59,54 @@ async function readMockSuppliers() {
 
   const result = await mockDb.listSuppliers();
 
-  const rows = Array.isArray(result)
-    ? result
-    : result?.data ?? [];
+  const rows = normalizeRows(result);
 
-  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(rows));
+  localStorage.setItem(
+    MOCK_STORAGE_KEY,
+    JSON.stringify(rows),
+  );
 
   return rows;
 }
 
 function saveMockSuppliers(rows) {
-  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(rows));
+  localStorage.setItem(
+    MOCK_STORAGE_KEY,
+    JSON.stringify(rows),
+  );
 }
 
 export async function listSuppliers() {
   if (USE_MOCK) {
     const rows = await readMockSuppliers();
-    return rows.filter(isActive);
+
+    return rows
+      .filter(isActive)
+      .map(normalizeSupplier);
   }
 
   const result = await http('GET', '/suppliers');
-  return normaliseRows(result);
+
+  return normalizeRows(result);
 }
 
 export async function createSupplier(payload) {
   if (USE_MOCK) {
     const rows = await readMockSuppliers();
 
-    const supplier = {
+    const supplier = normalizeSupplier({
       id:
-        typeof crypto !== 'undefined' && crypto.randomUUID
+        typeof crypto !== 'undefined' &&
+        crypto.randomUUID
           ? crypto.randomUUID()
           : String(Date.now()),
       ...payload,
       active: true,
-    };
+      deletedAt: null,
+    });
 
     rows.push(supplier);
+
     saveMockSuppliers(rows);
 
     return supplier;
@@ -79,7 +116,7 @@ export async function createSupplier(payload) {
     body: payload,
   });
 
-  return result.data;
+  return normalizeSupplier(result.data);
 }
 
 export async function updateSupplier(id, payload) {
@@ -87,28 +124,33 @@ export async function updateSupplier(id, payload) {
     const rows = await readMockSuppliers();
 
     const index = rows.findIndex(
-      (supplier) => String(getId(supplier)) === String(id)
+      (supplier) =>
+        String(supplierId(supplier)) === String(id),
     );
 
     if (index === -1) {
-      throw new Error('Supplier not found');
+      throw new Error('Supplier not found.');
     }
 
-    rows[index] = {
+    rows[index] = normalizeSupplier({
       ...rows[index],
       ...payload,
-    };
+    });
 
     saveMockSuppliers(rows);
 
     return rows[index];
   }
 
-  const result = await http('PUT', `/suppliers/${id}`, {
-    body: payload,
-  });
+  const result = await http(
+    'PUT',
+    `/suppliers/${id}`,
+    {
+      body: payload,
+    },
+  );
 
-  return result.data;
+  return normalizeSupplier(result.data);
 }
 
 export async function deleteSupplier(id) {
@@ -116,13 +158,16 @@ export async function deleteSupplier(id) {
     const rows = await readMockSuppliers();
 
     const updatedRows = rows.map((supplier) => {
-      if (String(getId(supplier)) !== String(id)) {
+      if (
+        String(supplierId(supplier)) !== String(id)
+      ) {
         return supplier;
       }
 
       return {
         ...supplier,
         active: false,
+        deletedAt: new Date().toISOString(),
       };
     });
 

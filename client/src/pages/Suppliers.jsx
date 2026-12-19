@@ -1,18 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
-import PageHeader, { PageBody } from '../components/PageHeader';
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
+
+import PageHeader, {
+  PageBody,
+} from '../components/PageHeader';
+
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
+
 import FormField, {
   inputClass,
 } from '../components/FormField';
+
 import {
   Card,
   EmptyState,
   ErrorState,
   Spinner,
 } from '../components/States';
+
 import { useToast } from '../components/Toast';
+
 import {
   createSupplier,
   deleteSupplier,
@@ -22,9 +34,10 @@ import {
 
 const EMPTY_FORM = {
   name: '',
+  contactPerson: '',
   phone: '',
   email: '',
-  address: '',
+  notes: '',
 };
 
 function supplierId(supplier) {
@@ -32,19 +45,35 @@ function supplierId(supplier) {
 }
 
 function supplierName(supplier) {
-  return supplier?.name ?? supplier?.supplierName ?? '';
+  return (
+    supplier?.name ??
+    supplier?.supplierName ??
+    ''
+  );
+}
+
+function supplierContactPerson(supplier) {
+  return (
+    supplier?.contactPerson ??
+    supplier?.contact_person ??
+    ''
+  );
 }
 
 function supplierPhone(supplier) {
-  return supplier?.phone ?? supplier?.phoneNumber ?? '';
+  return (
+    supplier?.phone ??
+    supplier?.phoneNumber ??
+    ''
+  );
 }
 
 function supplierEmail(supplier) {
   return supplier?.email ?? '';
 }
 
-function supplierAddress(supplier) {
-  return supplier?.address ?? '';
+function supplierNotes(supplier) {
+  return supplier?.notes ?? '';
 }
 
 export default function Suppliers() {
@@ -52,33 +81,50 @@ export default function Suppliers() {
 
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingSupplier, setEditingSupplier] =
+  const [loadError, setLoadError] =
     useState(null);
 
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
+  const [formOpen, setFormOpen] =
+    useState(false);
 
-  const [deleteTarget, setDeleteTarget] =
-    useState(null);
-  const [deleting, setDeleting] = useState(false);
+  const [
+    editingSupplier,
+    setEditingSupplier,
+  ] = useState(null);
 
-  const loadSuppliers = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  const [form, setForm] =
+    useState(EMPTY_FORM);
 
-    try {
-      const rows = await listSuppliers();
-      setSuppliers(rows);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [errors, setErrors] =
+    useState({});
+
+  const [saving, setSaving] =
+    useState(false);
+
+  const [
+    deleteTarget,
+    setDeleteTarget,
+  ] = useState(null);
+
+  const [deleting, setDeleting] =
+    useState(false);
+
+  const loadSuppliers =
+    useCallback(async () => {
+      setLoading(true);
+      setLoadError(null);
+
+      try {
+        const rows =
+          await listSuppliers();
+
+        setSuppliers(rows);
+      } catch (error) {
+        setLoadError(error);
+      } finally {
+        setLoading(false);
+      }
+    }, []);
 
   useEffect(() => {
     loadSuppliers();
@@ -96,9 +142,15 @@ export default function Suppliers() {
 
     setForm({
       name: supplierName(supplier),
+
+      contactPerson:
+        supplierContactPerson(supplier),
+
       phone: supplierPhone(supplier),
+
       email: supplierEmail(supplier),
-      address: supplierAddress(supplier),
+
+      notes: supplierNotes(supplier),
     });
 
     setErrors({});
@@ -115,7 +167,8 @@ export default function Suppliers() {
   };
 
   const handleChange = (event) => {
-    const { name, value } = event.target;
+    const { name, value } =
+      event.target;
 
     setForm((current) => ({
       ...current,
@@ -150,19 +203,29 @@ export default function Suppliers() {
 
     setErrors(nextErrors);
 
-    return Object.keys(nextErrors).length === 0;
+    return (
+      Object.keys(nextErrors).length === 0
+    );
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = async (
+    event,
+  ) => {
     event.preventDefault();
 
     if (!validate()) return;
 
     const payload = {
       name: form.name.trim(),
+
+      contactPerson:
+        form.contactPerson.trim(),
+
       phone: form.phone.trim(),
+
       email: form.email.trim(),
-      address: form.address.trim(),
+
+      notes: form.notes.trim(),
     };
 
     setSaving(true);
@@ -220,7 +283,9 @@ export default function Suppliers() {
 
       setDeleteTarget(null);
 
-      toast.success(`Deleted ${name}`);
+      toast.success(
+        `Deleted ${name}`,
+      );
 
       await loadSuppliers();
     } catch (error) {
@@ -248,8 +313,8 @@ export default function Suppliers() {
             </h2>
 
             <p className="mt-1 text-sm text-ink-500">
-              View, add, edit and deactivate
-              suppliers.
+              View, add, edit and
+              deactivate suppliers.
             </p>
           </div>
 
@@ -293,6 +358,10 @@ export default function Suppliers() {
                     </th>
 
                     <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
+                      Contact person
+                    </th>
+
+                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
                       Phone
                     </th>
 
@@ -301,7 +370,7 @@ export default function Suppliers() {
                     </th>
 
                     <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
-                      Address
+                      Notes
                     </th>
 
                     <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-ink-500">
@@ -311,58 +380,72 @@ export default function Suppliers() {
                 </thead>
 
                 <tbody className="divide-y divide-cream-200">
-                  {suppliers.map((supplier) => (
-                    <tr
-                      key={supplierId(supplier)}
-                      className="transition hover:bg-cream-50"
-                    >
-                      <td className="px-5 py-4 text-sm font-semibold text-ink-900">
-                        {supplierName(supplier) ||
-                          '—'}
-                      </td>
+                  {suppliers.map(
+                    (supplier) => (
+                      <tr
+                        key={supplierId(
+                          supplier,
+                        )}
+                        className="transition hover:bg-cream-50"
+                      >
+                        <td className="px-5 py-4 text-sm font-semibold text-ink-900">
+                          {supplierName(
+                            supplier,
+                          ) || '—'}
+                        </td>
 
-                      <td className="px-5 py-4 text-sm text-ink-600">
-                        {supplierPhone(supplier) ||
-                          '—'}
-                      </td>
+                        <td className="px-5 py-4 text-sm text-ink-600">
+                          {supplierContactPerson(
+                            supplier,
+                          ) || '—'}
+                        </td>
 
-                      <td className="px-5 py-4 text-sm text-ink-600">
-                        {supplierEmail(supplier) ||
-                          '—'}
-                      </td>
+                        <td className="px-5 py-4 text-sm text-ink-600">
+                          {supplierPhone(
+                            supplier,
+                          ) || '—'}
+                        </td>
 
-                      <td className="px-5 py-4 text-sm text-ink-600">
-                        {supplierAddress(supplier) ||
-                          '—'}
-                      </td>
+                        <td className="px-5 py-4 text-sm text-ink-600">
+                          {supplierEmail(
+                            supplier,
+                          ) || '—'}
+                        </td>
 
-                      <td className="px-5 py-4">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            onClick={() =>
-                              openEditForm(
-                                supplier,
-                              )
-                            }
-                          >
-                            Edit
-                          </Button>
+                        <td className="px-5 py-4 text-sm text-ink-600">
+                          {supplierNotes(
+                            supplier,
+                          ) || '—'}
+                        </td>
 
-                          <Button
-                            variant="danger"
-                            onClick={() =>
-                              setDeleteTarget(
-                                supplier,
-                              )
-                            }
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        <td className="px-5 py-4">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              onClick={() =>
+                                openEditForm(
+                                  supplier,
+                                )
+                              }
+                            >
+                              Edit
+                            </Button>
+
+                            <Button
+                              variant="danger"
+                              onClick={() =>
+                                setDeleteTarget(
+                                  supplier,
+                                )
+                              }
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ),
+                  )}
                 </tbody>
               </table>
             </div>
@@ -373,7 +456,9 @@ export default function Suppliers() {
       <Modal
         open={formOpen}
         onClose={
-          saving ? undefined : closeForm
+          saving
+            ? undefined
+            : closeForm
         }
         title={
           editingSupplier
@@ -432,6 +517,29 @@ export default function Suppliers() {
           </FormField>
 
           <FormField
+            id="supplier-contact-person"
+            label="Contact person"
+            error={
+              errors.contactPerson
+            }
+          >
+            <input
+              id="supplier-contact-person"
+              name="contactPerson"
+              value={
+                form.contactPerson
+              }
+              onChange={handleChange}
+              className={inputClass(
+                Boolean(
+                  errors.contactPerson,
+                ),
+              )}
+              placeholder="Enter contact person"
+            />
+          </FormField>
+
+          <FormField
             id="supplier-phone"
             label="Phone"
             error={errors.phone}
@@ -467,27 +575,29 @@ export default function Suppliers() {
           </FormField>
 
           <FormField
-            id="supplier-address"
-            label="Address"
-            error={errors.address}
+            id="supplier-notes"
+            label="Notes"
+            error={errors.notes}
           >
             <textarea
-              id="supplier-address"
-              name="address"
-              value={form.address}
+              id="supplier-notes"
+              name="notes"
+              value={form.notes}
               onChange={handleChange}
               rows={3}
               className={`${inputClass(
-                Boolean(errors.address),
+                Boolean(errors.notes),
               )} resize-none`}
-              placeholder="Enter address"
+              placeholder="Optional notes"
             />
           </FormField>
         </form>
       </Modal>
 
       <ConfirmDialog
-        open={Boolean(deleteTarget)}
+        open={Boolean(
+          deleteTarget,
+        )}
         title="Delete supplier?"
         message={
           deleteTarget
