@@ -1,9 +1,9 @@
 import express from "express";
 import request from "supertest";
 import Joi from "joi";
-import validate from "../src/middlewares/validate";
-import errorHandler from "../src/middlewares/errorHandler.js";
-import { computeStockStatus } from "../src/utils/stockStatus.js";
+import validate from "../../src/middlewares/validate.js";
+import errorHandler from "../../src/middlewares/errorHandler.js";
+import { computeStockStatus } from "../../src/utils/stockStatus.js";
 
 test("computeStockStatus", () => {
   expect(computeStockStatus(0, 5)).toBe("OUT");
