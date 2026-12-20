@@ -92,6 +92,8 @@ Default `server/.env`:
 ```env
 PORT=5000
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/freshbrew
+JWT_SECRET="change-me-to-a-long-random-string"
+JWT_EXPIRES_IN="8h"
 ```
 
 > **Port 5432 already in use?** Create a `.env` file in the repository root with `POSTGRES_PORT=5433` and update the port in `server/.env` (`DATABASE_URL=postgres://postgres:postgres@localhost:5433/freshbrew`). Both `.env` files are git-ignored.
@@ -146,7 +148,18 @@ After applying the migration, run the seed if the database volume already exists
 
 The seed can be run again safely. On a fresh database, it creates 2 users, 5 categories, 5 units, 4 suppliers, 12 inventory items (7 OK, 4 LOW, 1 OUT), and 20 stock movements across the last 7 days. Existing inventory items and their history are preserved on subsequent runs.
 
-The default active `OWNER` (`owner@freshbrew.local`) has the fixed UUID `16000000-0000-4000-8000-000000000001` for Phase 1 services to use as `stock_movements.created_by`.
+The default active `OWNER` (`owner@freshbrew.local`) has UUID `16000000-0000-4000-8000-000000000001` on a fresh database. If that email already belongs to an active owner, the seed reuses the existing UUID for `stock_movements.created_by`.
+
+#### Demo Login Accounts
+
+| Role | Email | Demo password |
+| --- | --- | --- |
+| OWNER | `owner@freshbrew.local` | `FreshBrewOwner123!` |
+| STAFF | `staff@freshbrew.local` | `FreshBrewStaff123!` |
+
+Use these local demo accounts with `POST /api/v1/auth/login` after setting `JWT_SECRET` in `server/.env`. The seed stores bcrypt hashes and fills missing passwords on existing active demo accounts with the matching role. Previously configured passwords are preserved.
+
+To generate a replacement bcrypt hash for local development, run `node scripts/hash-password.js "<password>"` from `server/`.
 
 ### 4. Install Dependencies & Run Backend
 
