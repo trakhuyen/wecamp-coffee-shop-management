@@ -1,11 +1,7 @@
 import * as itemService from './item.service.js';
 
 export async function getItems(req, res) {
-  const { page = 1, limit = 20 } = req.validatedQuery ?? req.query;
-  const result = await itemService.listItems({
-    page: Number(page),
-    limit: Number(limit),
-  });
+  const result = await itemService.listItems(req.validate.query);
 
   res.status(200).json({
     success: true,
