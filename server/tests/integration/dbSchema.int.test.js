@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import pg from 'pg';
@@ -13,6 +14,7 @@ const MIGRATION_PATH = path.resolve(
   __dirname,
   '../../database/migrations/001_init_core_schema.sql'
 );
+const SEED_PATH = path.resolve(__dirname, '../../database/seeds/001_dev_seed.sql');
 
 function resolveTestDatabaseUrl() {
   if (process.env.TEST_DATABASE_URL) {
@@ -248,5 +250,87 @@ describe('Core 6-table PostgreSQL schema & db.js configuration', () => {
     expect(itemRows[0].current_stock).toBe(10.5);
     expect(typeof itemRows[0].unit_cost).toBe('number');
     expect(itemRows[0].unit_cost).toBe(250000);
+  });
+
+  it('seeds realistic demo data once with consistent stock history', async () => {
+    const client = await testPool.connect();
+    const schema = `seed_${randomUUID().replaceAll('-', '')}`;
+
+    try {
+      await client.query(`CREATE SCHEMA ${schema}`);
+      await client.query(`SET search_path TO ${schema}`);
+      await client.query(await fs.readFile(MIGRATION_PATH, 'utf8'));
+      const seedSql = await fs.readFile(SEED_PATH, 'utf8');
+      await client.query(seedSql);
+
+      const tables = ['users', 'categories', 'units', 'suppliers', 'inventory_items', 'stock_movements'];
+      const expectedCounts = [2, 5, 5, 4, 12, 20];
+      const snapshots = [];
+
+      for (const [index, table] of tables.entries()) {
+        const { rows } = await client.query(`SELECT * FROM ${table} ORDER BY id`);
+        expect(rows).toHaveLength(expectedCounts[index]);
+        snapshots.push(rows);
+      }
+
+      await client.query(seedSql);
+      for (const [index, table] of tables.entries()) {
+        const { rows } = await client.query(`SELECT * FROM ${table} ORDER BY id`);
+        expect(rows).toEqual(snapshots[index]);
+      }
+
+      const { rows: users } = await client.query('SELECT id, role, is_active FROM users ORDER BY role');
+      expect(users).toEqual([
+        { id: '16000000-0000-4000-8000-000000000001', role: 'OWNER', is_active: true },
+        { id: '16000000-0000-4000-8000-000000000002', role: 'STAFF', is_active: true },
+      ]);
+
+      const { rows: statuses } = await client.query(`
+        SELECT CASE WHEN current_stock = 0 THEN 'OUT'
+                    WHEN current_stock <= reorder_level THEN 'LOW'
+                    ELSE 'OK' END AS status, COUNT(*)::int AS count
+        FROM inventory_items GROUP BY status ORDER BY status
+      `);
+      expect(statuses).toEqual([
+        { status: 'LOW', count: 4 },
+        { status: 'OK', count: 7 },
+        { status: 'OUT', count: 1 },
+      ]);
+
+      const { rows: movementSummary } = await client.query(`
+        SELECT COUNT(DISTINCT movement_type)::int AS types,
+          COUNT(DISTINCT FLOOR(EXTRACT(EPOCH FROM (NOW() - created_at)) / 86400))::int AS days,
+          BOOL_AND(created_at BETWEEN NOW() - INTERVAL '7 days' AND NOW()) AS recent,
+          BOOL_AND(created_by = '16000000-0000-4000-8000-000000000001') AS owner_recorded
+        FROM stock_movements
+      `);
+      expect(movementSummary[0]).toEqual({ types: 3, days: 7, recent: true, owner_recorded: true });
+
+      const { rows: brokenChains } = await client.query(`
+        WITH history AS (
+          SELECT *, LAG(stock_after, 1, 0::numeric) OVER (
+            PARTITION BY item_id ORDER BY created_at, id
+          ) AS previous_stock
+          FROM stock_movements
+        )
+        SELECT id FROM history WHERE stock_before <> previous_stock
+      `);
+      expect(brokenChains).toHaveLength(0);
+
+      const { rows: mismatches } = await client.query(`
+        SELECT i.id FROM inventory_items i
+        LEFT JOIN LATERAL (
+          SELECT stock_after FROM stock_movements
+          WHERE item_id = i.id ORDER BY created_at DESC, id DESC LIMIT 1
+        ) m ON TRUE
+        WHERE m.stock_after IS DISTINCT FROM i.current_stock
+      `);
+      expect(mismatches).toHaveLength(0);
+    } finally {
+      await client.query('ROLLBACK');
+      await client.query('RESET search_path');
+      await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      client.release();
+    }
   });
 });
