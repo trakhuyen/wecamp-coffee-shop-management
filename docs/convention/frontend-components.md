@@ -16,7 +16,7 @@ Wireframe Figma: [FreshBrew – UI Wireframes (v0.1)](https://www.figma.com/desi
 2. Thêm 1 dòng `<Route>` trong `client/src/App.jsx`.
 3. Nếu trang cần có trên sidebar: thêm 1 phần tử vào mảng `NAV` trong `client/src/components/Layout.jsx`.
 
-Trang `/suppliers` đã có sẵn file `pages/Suppliers.jsx` (placeholder) và route. **#6 chỉ cần sửa `Suppliers.jsx`**, không cần đụng `App.jsx` hay `Layout.jsx`.
+Mỗi route trỏ tới đúng một file trong `pages/`, nên sửa một trang có sẵn chỉ cần đụng file của trang đó, không cần sửa `App.jsx` hay `Layout.jsx`.
 
 Khung một trang chuẩn:
 
@@ -24,10 +24,10 @@ Khung một trang chuẩn:
 import PageHeader, { PageBody } from '../components/PageHeader';
 import { Card } from '../components/States';
 
-export default function Suppliers() {
+export default function Reports() {
   return (
     <>
-      <PageHeader title="Suppliers" subtitle="Who you buy ingredients from" />
+      <PageHeader title="Reports" subtitle="Monthly stock summary" />
       <PageBody>
         <Card className="overflow-hidden">{/* nội dung */}</Card>
       </PageBody>
