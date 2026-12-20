@@ -1,5 +1,5 @@
-// TEMPORARY app shell so M3 pages can run before #9 (shared layout) is merged.
-// If #9 already provides Layout.jsx, keep that one and drop this file.
+// App shell (#9): sidebar navigation + page outlet shared by every route.
+// Add a page by adding one entry to NAV and one <Route> in App.jsx.
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Icon from './Icon';

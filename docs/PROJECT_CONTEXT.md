@@ -250,10 +250,14 @@ Follow a strict 3-layer separation per feature module:
 
 ### Core Endpoints (MVP)
 - **Master Data**
-  - `GET /api/v1/categories`
-  - `GET /api/v1/units`
-  - `GET /api/v1/suppliers` (active only)
-  - *(Optional if needed: `POST/DELETE /api/v1/categories`, `POST/DELETE /api/v1/suppliers` respecting deletion policies)*
+  - `GET /api/v1/categories` — All categories, sorted by `name`.
+  - `DELETE /api/v1/categories/:id` — Hard delete. Returns `200` with `{ id }`, or `409` (`RESOURCE_IN_USE`) if any item references it (including soft-deleted items).
+  - `GET /api/v1/units` — All units, sorted by `name`.
+  - `GET /api/v1/suppliers` — Active suppliers only, sorted by `name`.
+  - `POST /api/v1/suppliers` — Create supplier (`name`, optional `contactPerson`, `phone`, `email`, `notes`). Returns `201`.
+  - `PUT /api/v1/suppliers/:id` — Update only the supplied fields (at least one). `null` or an empty string clears an optional field.
+  - `DELETE /api/v1/suppliers/:id` — Soft delete (`deleted_at = NOW()`). Returns `200` with `{ id, deletedAt }`.
+  - *(Optional if needed: `POST /api/v1/categories`)*
 - **Inventory Items**
   - `GET /api/v1/items` — Query params: `search` (by name/sku), `categoryId`, `status` (`OK | LOW | OUT`), `sortBy` (`name | currentStock | updatedAt`), `sortOrder` (`asc | desc`), `page`, `limit`.
   - `GET /api/v1/items/:id` — Item details + computed `stockStatus` (and optionally recent movements or fetched via movements endpoint).

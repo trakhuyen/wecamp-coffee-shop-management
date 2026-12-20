@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import Joi from 'joi';
 import ApiError from '../../utils/apiError.js';
+import validateRequest from '../../middlewares/validate.js';
+import { listItemsQuerySchema } from './item.schemas.js';
 import {
   createItem,
   deleteItem,
@@ -13,11 +15,6 @@ const router = Router();
 
 const idParamSchema = Joi.object({
   id: Joi.string().uuid().required(),
-});
-
-const listQuerySchema = Joi.object({
-  page: Joi.number().integer().min(1).default(1),
-  limit: Joi.number().integer().min(1).max(100).default(20),
 });
 
 const createItemSchema = Joi.object({
@@ -66,7 +63,7 @@ function validate(schema, target = 'body') {
   };
 }
 
-router.get('/', validate(listQuerySchema, 'query'), getItems);
+router.get('/', validateRequest({ query: listItemsQuerySchema }), getItems);
 router.get('/:id', validate(idParamSchema, 'params'), getItem);
 router.post('/', validate(createItemSchema, 'body'), createItem);
 router.put('/:id', validate(idParamSchema, 'params'), validate(updateItemSchema, 'body'), updateItem);

@@ -3,6 +3,31 @@ import pool, { query } from '../../config/db.js';
 import ApiError from '../../utils/apiError.js';
 import { computeStockStatus } from '../../utils/stockStatus.js';
 
+const ITEM_FROM = `
+  FROM inventory_items i
+  JOIN categories c ON c.id = i.category_id
+  JOIN units u ON u.id = i.unit_id
+  LEFT JOIN suppliers s ON s.id = i.default_supplier_id AND s.deleted_at IS NULL
+`;
+
+// Stock status is derived, never stored (see PROJECT_CONTEXT §5). Filtering by
+// status in SQL must use the same rule as computeStockStatus().
+const STOCK_STATUS_SQL = `CASE
+  WHEN i.current_stock <= 0 THEN 'OUT'
+  WHEN i.current_stock <= i.reorder_level THEN 'LOW'
+  ELSE 'OK'
+END`;
+
+// Whitelist: ORDER BY cannot be parameterized, so only these columns may reach the SQL.
+const SORT_COLUMNS = Object.freeze({
+  name: 'i.name',
+  currentStock: 'i.current_stock',
+  updatedAt: 'i.updated_at',
+});
+
+// Escape LIKE wildcards so a search for "50%" or "a_b" matches literally.
+const escapeLike = (text) => text.replace(/[\\%_]/g, '\\$&');
+
 const ITEM_SELECT = `
   SELECT
     i.id,
@@ -20,10 +45,7 @@ const ITEM_SELECT = `
     i.unit_cost,
     i.created_at,
     i.updated_at
-  FROM inventory_items i
-  JOIN categories c ON c.id = i.category_id
-  JOIN units u ON u.id = i.unit_id
-  LEFT JOIN suppliers s ON s.id = i.default_supplier_id AND s.deleted_at IS NULL
+  ${ITEM_FROM}
 `;
 
 const UPDATABLE_COLUMNS = {
@@ -74,18 +96,46 @@ function handlePgError(err) {
   throw err;
 }
 
-export async function listItems({ page = 1, limit = 20 } = {}) {
-  const offset = (page - 1) * limit;
+export async function listItems({
+  search,
+  categoryId,
+  supplierId,
+  status,
+  sortBy = 'name',
+  sortOrder = 'asc',
+  page = 1,
+  limit = 20,
+} = {}) {
+  const conditions = ['i.deleted_at IS NULL'];
+  const params = [];
+  const addParam = (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
 
-  const [countRes, rowsRes] = await Promise.all([
-    query('SELECT COUNT(*)::int AS total FROM inventory_items WHERE deleted_at IS NULL'),
+  if (search) {
+    const p = addParam(`%${escapeLike(search)}%`);
+    conditions.push(`(i.name ILIKE ${p} OR i.sku ILIKE ${p} OR c.name ILIKE ${p})`);
+  }
+  if (categoryId) conditions.push(`i.category_id = ${addParam(categoryId)}`);
+  if (supplierId) conditions.push(`i.default_supplier_id = ${addParam(supplierId)}`);
+  if (status) conditions.push(`${STOCK_STATUS_SQL} = ${addParam(status)}`);
+
+  const where = `WHERE ${conditions.join(' AND ')}`;
+  const column = SORT_COLUMNS[sortBy] ?? SORT_COLUMNS.name;
+  const orderBy = `${column} ${sortOrder === 'desc' ? 'DESC' : 'ASC'}, i.id ASC`;
+  const n = params.length;
+
+  const [rowsRes, countRes] = await Promise.all([
     query(
       `${ITEM_SELECT}
-       WHERE i.deleted_at IS NULL
-       ORDER BY i.created_at DESC
-       LIMIT $1 OFFSET $2`,
-      [limit, offset]
+       ${where}
+       ORDER BY ${orderBy}
+       LIMIT $${n + 1} OFFSET $${n + 2}`,
+      [...params, limit, (page - 1) * limit]
     ),
+    // Same filters without LIMIT/OFFSET, so total does not depend on the requested page.
+    query(`SELECT COUNT(*)::int AS total ${ITEM_FROM} ${where}`, params),
   ]);
 
   const total = countRes.rows[0]?.total ?? 0;
