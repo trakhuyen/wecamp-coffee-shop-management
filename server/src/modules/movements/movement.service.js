@@ -1,5 +1,9 @@
 // Movement transaction & WAC logic
 import pool from "../../config/db.js";
+import ApiError from "../../utils/apiError.js";
+import { computeWeightedAverageCost } from "../../utils/weightedAverageCost.js";
+import { getItemById } from "../items/item.service.js";
+import { MAX_STOCK } from "./movement.schemas.js";
 
 // History keeps movements of soft-deleted items, so inventory_items is joined
 // without the deleted_at filter.
@@ -71,4 +75,169 @@ export async function listMovements({ itemId, supplierId, type, from, to, page, 
     data: rowsResult.rows.map(toMovement),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
+}
+
+const roundStock = (value) => Number(value.toFixed(3));
+
+function resolveQuantityDelta({ movementType, quantity, actualCounted, quantityDelta }, currentStock) {
+  if (movementType === "IN") return quantity;
+  if (movementType === "OUT") return -quantity;
+  if (actualCounted !== undefined) return roundStock(actualCounted - currentStock);
+  return quantityDelta;
+}
+
+function computeStockAfter(currentStock, quantityDelta) {
+  if (quantityDelta === 0) {
+    throw new ApiError(
+      400,
+      "NO_STOCK_CHANGE",
+      "Adjusted stock equals current stock; no movement recorded."
+    );
+  }
+
+  const stockAfter = roundStock(currentStock + quantityDelta);
+  if (stockAfter < 0) {
+    throw new ApiError(
+      400,
+      "INSUFFICIENT_STOCK",
+      "Stock out quantity exceeds current available stock."
+    );
+  }
+  if (stockAfter > MAX_STOCK) {
+    throw new ApiError(400, "VALIDATION_ERROR", `Resulting stock cannot exceed ${MAX_STOCK}`);
+  }
+  return stockAfter;
+}
+
+async function lockItem(client, itemId) {
+  const { rows } = await client.query(
+    "SELECT * FROM inventory_items WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    [itemId]
+  );
+  if (rows.length === 0) throw new ApiError(404, "NOT_FOUND", "Item not found");
+  return rows[0];
+}
+
+async function resolveSupplierId(client, { movementType, supplierId }, defaultSupplierId) {
+  if (movementType !== "IN") return null;
+
+  const candidateId = supplierId ?? defaultSupplierId;
+  if (!candidateId) return null;
+
+  const { rows } = await client.query(
+    "SELECT id FROM suppliers WHERE id = $1 AND deleted_at IS NULL FOR SHARE",
+    [candidateId]
+  );
+  if (rows.length > 0) return rows[0].id;
+  if (supplierId) throw new ApiError(404, "NOT_FOUND", "Supplier not found");
+  return null;
+}
+
+async function getDefaultOwnerId(client) {
+  const { rows } = await client.query(
+    `SELECT id
+     FROM users
+     WHERE is_active = TRUE
+     ORDER BY (role = 'OWNER') DESC, created_at ASC
+     LIMIT 1`
+  );
+  if (rows.length === 0) {
+    throw new ApiError(
+      400,
+      "DEFAULT_OWNER_NOT_FOUND",
+      "No active user found to record stock movement"
+    );
+  }
+  return rows[0].id;
+}
+
+function resolveUnitCosts({ movementType, quantity, unitCost }, item) {
+  if (movementType !== "IN" || unitCost === undefined) {
+    return { newUnitCost: item.unit_cost, unitCostAtTime: item.unit_cost };
+  }
+  const newUnitCost = computeWeightedAverageCost({
+    currentStock: item.current_stock,
+    currentUnitCost: item.unit_cost,
+    quantityIn: quantity,
+    importUnitCost: unitCost,
+  });
+  return { newUnitCost, unitCostAtTime: unitCost };
+}
+
+async function insertMovement(client, values) {
+  const { rows } = await client.query(
+    `WITH m AS (
+       INSERT INTO stock_movements (
+         item_id, supplier_id, created_by, movement_type, reason, quantity_delta,
+         stock_before, stock_after, unit_cost_at_time, note, created_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp())
+       RETURNING *
+     )
+     SELECT m.*, i.name AS item_name, i.sku AS item_sku, u.code AS unit_code,
+            s.name AS supplier_name, usr.full_name AS created_by_name
+     FROM m
+     JOIN inventory_items i ON i.id = m.item_id
+     JOIN units u ON u.id = i.unit_id
+     JOIN users usr ON usr.id = m.created_by
+     LEFT JOIN suppliers s ON s.id = m.supplier_id`,
+    [
+      values.itemId,
+      values.supplierId,
+      values.createdBy,
+      values.movementType,
+      values.reason,
+      values.quantityDelta,
+      values.stockBefore,
+      values.stockAfter,
+      values.unitCostAtTime,
+      values.note,
+    ]
+  );
+  return toMovement(rows[0]);
+}
+
+export async function createMovement(input) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const lockedItem = await lockItem(client, input.itemId);
+    const stockBefore = lockedItem.current_stock;
+    const quantityDelta = resolveQuantityDelta(input, stockBefore);
+    const stockAfter = computeStockAfter(stockBefore, quantityDelta);
+    const supplierId = await resolveSupplierId(client, input, lockedItem.default_supplier_id);
+    const createdBy = await getDefaultOwnerId(client);
+    const { newUnitCost, unitCostAtTime } = resolveUnitCosts(input, lockedItem);
+
+    await client.query(
+      `UPDATE inventory_items
+       SET current_stock = $2, unit_cost = $3, updated_at = NOW()
+       WHERE id = $1`,
+      [lockedItem.id, stockAfter, newUnitCost]
+    );
+
+    const movement = await insertMovement(client, {
+      itemId: lockedItem.id,
+      supplierId,
+      createdBy,
+      movementType: input.movementType,
+      reason: input.reason,
+      quantityDelta,
+      stockBefore,
+      stockAfter,
+      unitCostAtTime,
+      note: input.note || null,
+    });
+    const item = await getItemById(lockedItem.id, client);
+
+    await client.query("COMMIT");
+    return { movement, item };
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
 }

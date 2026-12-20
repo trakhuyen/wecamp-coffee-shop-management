@@ -151,8 +151,8 @@ export async function listItems({
   };
 }
 
-export async function getItemById(id) {
-  const { rows } = await query(
+export async function getItemById(id, db = { query }) {
+  const { rows } = await db.query(
     `${ITEM_SELECT}
      WHERE i.id = $1 AND i.deleted_at IS NULL`,
     [id]
