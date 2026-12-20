@@ -24,3 +24,43 @@ export const listMovementsQuerySchema = Joi.object({
   // Same-format YYYY-MM-DD strings compare correctly as text.
   .custom((value, helpers) => (value.from && value.to && value.from > value.to ? helpers.error("dateRange.order") : value))
   .messages({ "dateRange.order": '"from" must be on or before "to"' });
+
+export const MOVEMENT_REASONS = Object.freeze({
+  IN: Object.freeze(["DELIVERY"]),
+  OUT: Object.freeze(["DAILY_USAGE", "WASTE", "SPOILAGE"]),
+  ADJUST: Object.freeze(["CORRECTION"]),
+});
+
+export const MAX_STOCK = 999999999.999;
+export const MAX_UNIT_COST = 9999999999.99;
+
+const stockNumber = Joi.number().strict().precision(3).max(MAX_STOCK);
+const unitCostNumber = Joi.number().strict().precision(2).min(0).max(MAX_UNIT_COST);
+
+const onlyFor = (type, schema) =>
+  schema.when("movementType", { is: type, otherwise: Joi.forbidden() });
+
+export const createMovementBodySchema = Joi.object({
+  itemId: Joi.string().guid().required(),
+  movementType: Joi.string().valid(...MOVEMENT_TYPES).required(),
+  reason: Joi.string()
+    .required()
+    .when("movementType", {
+      switch: MOVEMENT_TYPES.map((type) => ({
+        is: type,
+        then: Joi.valid(...MOVEMENT_REASONS[type]),
+      })),
+    }),
+  quantity: stockNumber.greater(0).when("movementType", {
+    is: "ADJUST",
+    then: Joi.forbidden(),
+    otherwise: Joi.required(),
+  }),
+  actualCounted: onlyFor("ADJUST", stockNumber.min(0)),
+  quantityDelta: onlyFor("ADJUST", stockNumber.min(-MAX_STOCK)),
+  supplierId: onlyFor("IN", Joi.string().guid()),
+  unitCost: onlyFor("IN", unitCostNumber),
+  note: Joi.string().trim().allow(null, ""),
+}).when(Joi.object({ movementType: Joi.valid("ADJUST").required() }).unknown(), {
+  then: Joi.object().xor("actualCounted", "quantityDelta"),
+});
