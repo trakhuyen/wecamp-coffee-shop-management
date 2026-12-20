@@ -48,6 +48,8 @@ Kiểm tra trọn luồng `routes -> controller -> service -> PostgreSQL` (bao g
 
 > **Lưu ý an toàn dữ liệu:** Trong `*.int.test.js`, luôn trỏ biến môi trường sang database riêng dành cho test (ví dụ `TEST_DATABASE_URL=.../freshbrew_test`), tuyệt đối không chạy `TRUNCATE` trên database dev chính nếu chưa tách DB.
 
+> **Vì sao test tích hợp chạy lần lượt:** `npm test` và `npm run test:int` có cờ `--runInBand`. Các file `*.int.test.js` dùng chung DB `freshbrew_test` và có file xoá schema ở đầu test, nên nếu Jest chạy song song thì file này sẽ xoá bảng trong lúc file kia đang dùng. `npm run test:unit` vẫn chạy song song vì unit test không dùng DB.
+
 ## 4. Checklist kiểm thử thủ công trước buổi Demo (Primary Demo Flow)
 
 Ngoài test API tự động ở Backend, trước khi chốt nhánh `main` cuối tuần 2, nhóm chạy kiểm tra trọn luồng Demo 7 bước trên trình duyệt Chrome:
