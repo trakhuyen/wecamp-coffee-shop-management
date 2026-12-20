@@ -131,6 +131,23 @@ If the volume was already created before adding `001_init_core_schema.sql`, appl
 
 Expected tables: `users`, `categories`, `suppliers`, `units`, `inventory_items`, `stock_movements`.
 
+#### Load Demo Seed Data Manually
+
+After applying the migration, run the seed if the database volume already exists:
+
+- **PowerShell:**
+  ```powershell
+  Get-Content -Raw server/database/seeds/001_dev_seed.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew
+  ```
+- **Bash:**
+  ```bash
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew < server/database/seeds/001_dev_seed.sql
+  ```
+
+The seed can be run again safely. On a fresh database, it creates 2 users, 5 categories, 5 units, 4 suppliers, 12 inventory items (7 OK, 4 LOW, 1 OUT), and 20 stock movements across the last 7 days. Existing inventory items and their history are preserved on subsequent runs.
+
+The default active `OWNER` (`owner@freshbrew.local`) has the fixed UUID `16000000-0000-4000-8000-000000000001` for Phase 1 services to use as `stock_movements.created_by`.
+
 ### 4. Install Dependencies & Run Backend
 
 ```powershell
