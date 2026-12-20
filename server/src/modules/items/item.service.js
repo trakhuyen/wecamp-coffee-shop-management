@@ -1,8 +1,17 @@
-// Item business logic & SQL queries
-import pool from "../../config/db.js";
+import crypto from 'node:crypto';
+import pool, { query } from '../../config/db.js';
+import ApiError from '../../utils/apiError.js';
+import { computeStockStatus } from '../../utils/stockStatus.js';
 
-// Stock status is derived, never stored (see PROJECT_CONTEXT §5), so filtering
-// by status must use the same expression as computeStockStatus().
+const ITEM_FROM = `
+  FROM inventory_items i
+  JOIN categories c ON c.id = i.category_id
+  JOIN units u ON u.id = i.unit_id
+  LEFT JOIN suppliers s ON s.id = i.default_supplier_id AND s.deleted_at IS NULL
+`;
+
+// Stock status is derived, never stored (see PROJECT_CONTEXT §5). Filtering by
+// status in SQL must use the same rule as computeStockStatus().
 const STOCK_STATUS_SQL = `CASE
   WHEN i.current_stock <= 0 THEN 'OUT'
   WHEN i.current_stock <= i.reorder_level THEN 'LOW'
@@ -11,21 +20,48 @@ END`;
 
 // Whitelist: ORDER BY cannot be parameterized, so only these columns may reach the SQL.
 const SORT_COLUMNS = Object.freeze({
-  name: "i.name",
-  currentStock: "i.current_stock",
-  updatedAt: "i.updated_at",
+  name: 'i.name',
+  currentStock: 'i.current_stock',
+  updatedAt: 'i.updated_at',
 });
 
-const FROM_ITEMS = `
-  FROM inventory_items i
-  JOIN categories c ON c.id = i.category_id
-  JOIN units u ON u.id = i.unit_id
-  LEFT JOIN suppliers s ON s.id = i.default_supplier_id`;
-
 // Escape LIKE wildcards so a search for "50%" or "a_b" matches literally.
-const escapeLike = (text) => text.replace(/[\\%_]/g, "\\$&");
+const escapeLike = (text) => text.replace(/[\\%_]/g, '\\$&');
 
-export function toItem(row) {
+const ITEM_SELECT = `
+  SELECT
+    i.id,
+    i.sku,
+    i.name,
+    i.category_id,
+    c.name AS category_name,
+    i.unit_id,
+    u.code AS unit_code,
+    u.name AS unit_name,
+    i.default_supplier_id,
+    s.name AS default_supplier_name,
+    i.current_stock,
+    i.reorder_level,
+    i.unit_cost,
+    i.created_at,
+    i.updated_at
+  ${ITEM_FROM}
+`;
+
+const UPDATABLE_COLUMNS = {
+  name: 'name',
+  categoryId: 'category_id',
+  unitId: 'unit_id',
+  defaultSupplierId: 'default_supplier_id',
+  reorderLevel: 'reorder_level',
+  unitCost: 'unit_cost',
+};
+
+function mapItemRow(row) {
+  const currentStock = Number(row.current_stock);
+  const reorderLevel = Number(row.reorder_level);
+  const unitCost = Number(row.unit_cost);
+
   return {
     id: row.id,
     sku: row.sku,
@@ -34,19 +70,43 @@ export function toItem(row) {
     categoryName: row.category_name,
     unitId: row.unit_id,
     unitCode: row.unit_code,
+    unitName: row.unit_name,
     defaultSupplierId: row.default_supplier_id,
-    supplierName: row.supplier_name,
-    currentStock: row.current_stock,
-    reorderLevel: row.reorder_level,
-    unitCost: row.unit_cost,
-    stockStatus: row.stock_status,
+    defaultSupplierName: row.default_supplier_name ?? null,
+    currentStock,
+    reorderLevel,
+    unitCost,
+    stockStatus: computeStockStatus(currentStock, reorderLevel),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-export async function listItems({ search, categoryId, supplierId, status, sortBy, sortOrder, page, limit }) {
-  const conditions = ["i.deleted_at IS NULL"];
+function normalizeOrGenerateSku(sku) {
+  if (typeof sku === 'string' && sku.trim().length > 0) {
+    return sku.trim().toUpperCase();
+  }
+  return `FB-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+}
+
+function handlePgError(err) {
+  if (err?.code === '23505') {
+    throw new ApiError(409, 'DUPLICATE_SKU', 'An active item with this SKU already exists');
+  }
+  throw err;
+}
+
+export async function listItems({
+  search,
+  categoryId,
+  supplierId,
+  status,
+  sortBy = 'name',
+  sortOrder = 'asc',
+  page = 1,
+  limit = 20,
+} = {}) {
+  const conditions = ['i.deleted_at IS NULL'];
   const params = [];
   const addParam = (value) => {
     params.push(value);
@@ -61,29 +121,212 @@ export async function listItems({ search, categoryId, supplierId, status, sortBy
   if (supplierId) conditions.push(`i.default_supplier_id = ${addParam(supplierId)}`);
   if (status) conditions.push(`${STOCK_STATUS_SQL} = ${addParam(status)}`);
 
-  const where = `WHERE ${conditions.join(" AND ")}`;
-  const orderBy = `${SORT_COLUMNS[sortBy]} ${sortOrder === "desc" ? "DESC" : "ASC"}, i.id ASC`;
+  const where = `WHERE ${conditions.join(' AND ')}`;
+  const column = SORT_COLUMNS[sortBy] ?? SORT_COLUMNS.name;
+  const orderBy = `${column} ${sortOrder === 'desc' ? 'DESC' : 'ASC'}, i.id ASC`;
   const n = params.length;
 
-  const [rowsResult, countResult] = await Promise.all([
-    pool.query(
-      `SELECT i.id, i.sku, i.name, i.category_id, c.name AS category_name,
-              i.unit_id, u.code AS unit_code, i.default_supplier_id, s.name AS supplier_name,
-              i.current_stock, i.reorder_level, i.unit_cost,
-              ${STOCK_STATUS_SQL} AS stock_status, i.created_at, i.updated_at
-       ${FROM_ITEMS}
+  const [rowsRes, countRes] = await Promise.all([
+    query(
+      `${ITEM_SELECT}
        ${where}
        ORDER BY ${orderBy}
        LIMIT $${n + 1} OFFSET $${n + 2}`,
-      [...params, limit, (page - 1) * limit],
+      [...params, limit, (page - 1) * limit]
     ),
     // Same filters without LIMIT/OFFSET, so total does not depend on the requested page.
-    pool.query(`SELECT COUNT(*)::int AS total ${FROM_ITEMS} ${where}`, params),
+    query(`SELECT COUNT(*)::int AS total ${ITEM_FROM} ${where}`, params),
   ]);
 
-  const total = countResult.rows[0].total;
+  const total = countRes.rows[0]?.total ?? 0;
+
   return {
-    data: rowsResult.rows.map(toItem),
-    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    items: rowsRes.rows.map(mapItemRow),
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    },
+  };
+}
+
+export async function getItemById(id) {
+  const { rows } = await query(
+    `${ITEM_SELECT}
+     WHERE i.id = $1 AND i.deleted_at IS NULL`,
+    [id]
+  );
+
+  if (rows.length === 0) {
+    throw new ApiError(404, 'NOT_FOUND', 'Item not found');
+  }
+
+  return mapItemRow(rows[0]);
+}
+
+export async function createItem(payload) {
+  const {
+    name,
+    sku,
+    categoryId,
+    unitId,
+    defaultSupplierId = null,
+    initialStock = 0,
+    reorderLevel = 0,
+    unitCost = 0,
+  } = payload;
+
+  const normalizedSku = normalizeOrGenerateSku(sku);
+  const client = await pool.connect();
+  let insertedId;
+
+  try {
+    await client.query('BEGIN');
+
+    const insertItemRes = await client.query(
+      `INSERT INTO inventory_items (
+         category_id,
+         default_supplier_id,
+         unit_id,
+         sku,
+         name,
+         current_stock,
+         reorder_level,
+         unit_cost
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id`,
+      [
+        categoryId,
+        defaultSupplierId,
+        unitId,
+        normalizedSku,
+        name.trim(),
+        initialStock,
+        reorderLevel,
+        unitCost,
+      ]
+    );
+
+    insertedId = insertItemRes.rows[0].id;
+
+    if (initialStock > 0) {
+      const ownerRes = await client.query(
+        `SELECT id
+         FROM users
+         WHERE is_active = TRUE
+         ORDER BY (role = 'OWNER') DESC, created_at ASC
+         LIMIT 1`
+      );
+
+      if (ownerRes.rows.length === 0) {
+        throw new ApiError(
+          400,
+          'DEFAULT_OWNER_NOT_FOUND',
+          'No active user found to record initial stock movement'
+        );
+      }
+
+      const defaultOwnerId = ownerRes.rows[0].id;
+
+      await client.query(
+        `INSERT INTO stock_movements (
+           item_id,
+           supplier_id,
+           created_by,
+           movement_type,
+           reason,
+           quantity_delta,
+           stock_before,
+           stock_after,
+           unit_cost_at_time
+         )
+         VALUES ($1, $2, $3, 'IN', 'INITIAL_STOCK', $4, 0, $4, $5)`,
+        [insertedId, defaultSupplierId, defaultOwnerId, initialStock, unitCost]
+      );
+    }
+
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    handlePgError(err);
+  } finally {
+    client.release();
+  }
+
+  return getItemById(insertedId);
+}
+
+export async function updateItem(id, payload) {
+  if (Object.hasOwn(payload, 'currentStock')) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      'currentStock cannot be updated directly; use /api/v1/movements'
+    );
+  }
+
+  const sets = [];
+  const values = [];
+
+  if (Object.hasOwn(payload, 'sku')) {
+    const trimmedSku = typeof payload.sku === 'string' ? payload.sku.trim().toUpperCase() : '';
+    if (!trimmedSku) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'sku cannot be empty');
+    }
+    values.push(trimmedSku);
+    sets.push(`sku = $${values.length}`);
+  }
+
+  for (const [key, column] of Object.entries(UPDATABLE_COLUMNS)) {
+    if (!Object.hasOwn(payload, key)) continue;
+    const val = key === 'name' && typeof payload[key] === 'string' ? payload[key].trim() : payload[key];
+    values.push(val);
+    sets.push(`${column} = $${values.length}`);
+  }
+
+  if (sets.length === 0) {
+    return getItemById(id);
+  }
+
+  sets.push('updated_at = NOW()');
+  values.push(id);
+
+  try {
+    const { rowCount } = await query(
+      `UPDATE inventory_items
+       SET ${sets.join(', ')}
+       WHERE id = $${values.length} AND deleted_at IS NULL
+       RETURNING id`,
+      values
+    );
+
+    if (rowCount === 0) {
+      throw new ApiError(404, 'NOT_FOUND', 'Item not found');
+    }
+  } catch (err) {
+    handlePgError(err);
+  }
+
+  return getItemById(id);
+}
+
+export async function softDeleteItem(id) {
+  const { rows, rowCount } = await query(
+    `UPDATE inventory_items
+     SET deleted_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND deleted_at IS NULL
+     RETURNING id, deleted_at`,
+    [id]
+  );
+
+  if (rowCount === 0) {
+    throw new ApiError(404, 'NOT_FOUND', 'Item not found');
+  }
+
+  return {
+    id: rows[0].id,
+    deletedAt: rows[0].deleted_at,
   };
 }

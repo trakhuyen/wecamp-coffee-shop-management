@@ -5,6 +5,7 @@ import request from "supertest";
 const query = jest.fn();
 jest.unstable_mockModule("../../src/config/db.js", () => ({
   default: { query, on: jest.fn() },
+  query,
 }));
 
 const { default: app } = await import("../../src/app.js");

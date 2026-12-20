@@ -6,6 +6,7 @@ import request from "supertest";
 const query = jest.fn();
 jest.unstable_mockModule("../../src/config/db.js", () => ({
   default: { query, on: jest.fn() },
+  query,
 }));
 
 const { default: app } = await import("../../src/app.js");
@@ -19,12 +20,12 @@ const ROW = {
   category_name: "Coffee beans",
   unit_id: "8b1c9d1e-3333-4a2b-9c3d-000000000003",
   unit_code: "kg",
+  unit_name: "Kilogram",
   default_supplier_id: null,
-  supplier_name: null,
+  default_supplier_name: null,
   current_stock: 2,
   reorder_level: 3,
   unit_cost: 320000,
-  stock_status: "LOW",
   created_at: "2026-12-01T00:00:00.000Z",
   updated_at: "2026-12-02T00:00:00.000Z",
 };
@@ -81,8 +82,9 @@ describe("GET /api/v1/items", () => {
       categoryName: "Coffee beans",
       unitId: ROW.unit_id,
       unitCode: "kg",
+      unitName: "Kilogram",
       defaultSupplierId: null,
-      supplierName: null,
+      defaultSupplierName: null,
       currentStock: 2,
       reorderLevel: 3,
       unitCost: 320000,
