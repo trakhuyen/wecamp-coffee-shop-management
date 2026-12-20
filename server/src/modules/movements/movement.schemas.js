@@ -64,3 +64,12 @@ export const createMovementBodySchema = Joi.object({
 }).when(Joi.object({ movementType: Joi.valid("ADJUST").required() }).unknown(), {
   then: Joi.object().xor("actualCounted", "quantityDelta"),
 });
+
+export const idParamsSchema = Joi.object({
+  id: Joi.string().guid().required(),
+});
+
+export const listItemMovementsQuerySchema = Joi.object({
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
+});

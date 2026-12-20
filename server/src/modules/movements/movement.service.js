@@ -77,6 +77,11 @@ export async function listMovements({ itemId, supplierId, type, from, to, page, 
   };
 }
 
+export async function listItemMovements(itemId, { page, limit }) {
+  await getItemById(itemId);
+  return listMovements({ itemId, page, limit });
+}
+
 const roundStock = (value) => Number(value.toFixed(3));
 
 function resolveQuantityDelta({ movementType, quantity, actualCounted, quantityDelta }, currentStock) {

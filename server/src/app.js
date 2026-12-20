@@ -5,7 +5,7 @@ import ApiError from "./utils/apiError.js";
 import healthRouter from "./modules/health/health.routes.js" ;
 import masterRouter from "./modules/master-data/master.routes.js";
 import itemRouter from "./modules/items/item.routes.js";
-import movementRouter from "./modules/movements/movement.routes.js";
+import movementRouter, { itemMovementRouter } from "./modules/movements/movement.routes.js";
 import authRouter from "./modules/auth/auth.routes.js";
 
 
@@ -17,6 +17,7 @@ app.get("/", (req, res) => res.json({success: true, data: {status: "ok"}}));
 app.use("/api/v1/health", healthRouter);
 app.use("/api/v1", masterRouter);
 app.use("/api/v1/items", itemRouter);
+app.use("/api/v1/items/:id/movements", itemMovementRouter);
 app.use("/api/v1/movements", movementRouter);
 app.use("/api/v1/auth", authRouter);
 

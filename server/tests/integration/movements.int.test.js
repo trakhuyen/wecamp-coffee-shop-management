@@ -416,3 +416,94 @@ describe("POST /api/v1/movements concurrency", () => {
     expect(movements.map((m) => m.stock_after)).toEqual([9, 8, 7, 6, 5, 4, 3, 2]);
   });
 });
+
+describe("GET /api/v1/items/:id/movements", () => {
+  const history = (itemId, query = "") =>
+    request(app).get(`/api/v1/items/${itemId}/movements${query}`);
+
+  it("returns only this item's movements, newest first, with page meta", async () => {
+    const itemId = await insertItem({ stock: 10 });
+    const otherItemId = await insertReturningId(
+      `INSERT INTO inventory_items (category_id, unit_id, sku, name, current_stock)
+       VALUES ($1, $2, 'CF-ROB', 'Robusta Beans', 10)`,
+      [categoryId, unitId]
+    );
+    await stockOut(itemId, { quantity: 8 });
+    await stockOut(otherItemId, { quantity: 1 });
+    await stockIn(itemId, { quantity: 20 });
+    await adjust(itemId, { actualCounted: 21.5 });
+
+    const res = await history(itemId);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.map((m) => [m.itemId, m.movementType, m.stockAfter])).toEqual([
+      [itemId, "ADJUST", 21.5],
+      [itemId, "IN", 22],
+      [itemId, "OUT", 2],
+    ]);
+    expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 3, totalPages: 1 });
+  });
+
+  it("returns the movement exactly as POST /movements returned it", async () => {
+    const itemId = await insertItem({ defaultSupplierId: supplierId });
+    const created = await stockIn(itemId, { unitCost: 120, note: "Invoice 42" });
+
+    const res = await history(itemId);
+
+    expect(res.body.data).toEqual([created.body.data.movement]);
+  });
+
+  it("splits the history into pages", async () => {
+    const itemId = await insertItem({ stock: 10 });
+    for (let i = 0; i < 3; i += 1) await stockOut(itemId, { quantity: 1 });
+
+    const res = await history(itemId, "?page=2&limit=2");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((m) => m.stockAfter)).toEqual([9]);
+    expect(res.body.meta).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
+  });
+
+  it("returns an empty list for an item without movements", async () => {
+    const res = await history(await insertItem());
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([]);
+    expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  });
+
+  it("returns 404 for an unknown item", async () => {
+    const res = await history(UNKNOWN_ID);
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("returns 404 for a deleted item but keeps its rows in GET /movements", async () => {
+    const itemId = await insertItem();
+    await stockOut(itemId);
+    await softDelete("inventory_items", itemId);
+
+    const res = await history(itemId);
+    const allRes = await request(app).get(`/api/v1/movements?itemId=${itemId}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
+    expect(allRes.status).toBe(200);
+    expect(allRes.body.data).toHaveLength(1);
+  });
+
+  it.each(["?limit=0", "?limit=101", "?page=0", "?page=abc", "?type=IN"])(
+    "returns 400 VALIDATION_ERROR for %s",
+    async (query) => {
+      const res = await history(await insertItem(), query);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    }
+  );
+
+  it("returns 400 VALIDATION_ERROR for a non-UUID id", async () => {
+    const res = await history("abc");
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+  });
+});
