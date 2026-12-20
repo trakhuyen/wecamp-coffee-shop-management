@@ -7,7 +7,7 @@ Table users {
   id uuid [pk, default: `gen_random_uuid()`]
   full_name varchar(100) [not null]
   email varchar(150) [unique, not null]
-  password_hash varchar(255) [null, note: 'NULL ở Phase 1 chưa làm Auth']
+  password_hash varchar(255) [null, note: 'Bcrypt hash required for login; seeded OWNER and STAFF have hashes']
   role varchar(20) [not null, default: 'STAFF', note: 'CHECK: OWNER | STAFF']
   is_active boolean [not null, default: true]
   created_at timestamptz [not null, default: `now()`]

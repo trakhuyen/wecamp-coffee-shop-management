@@ -1,9 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import bcrypt from 'bcryptjs';
 import pg from 'pg';
 import dbPool from '../../src/config/db.js';
+import { computeStockStatus } from '../../src/utils/stockStatus.js';
 
 const { Pool } = pg;
 
@@ -13,6 +16,7 @@ const MIGRATION_PATH = path.resolve(
   __dirname,
   '../../database/migrations/001_init_core_schema.sql'
 );
+const SEED_PATH = path.resolve(__dirname, '../../database/seeds/001_dev_seed.sql');
 
 function resolveTestDatabaseUrl() {
   if (process.env.TEST_DATABASE_URL) {
@@ -248,5 +252,108 @@ describe('Core 6-table PostgreSQL schema & db.js configuration', () => {
     expect(itemRows[0].current_stock).toBe(10.5);
     expect(typeof itemRows[0].unit_cost).toBe('number');
     expect(itemRows[0].unit_cost).toBe(250000);
+  });
+
+  it.each([
+    ['a fresh database', false],
+    ['existing demo accounts', true],
+  ])('seeds realistic demo data once with consistent stock history for %s', async (_, existingDemoUsers) => {
+    const client = await testPool.connect();
+    const schema = `seed_${randomUUID().replaceAll('-', '')}`;
+    const ownerId = existingDemoUsers ? randomUUID() : '16000000-0000-4000-8000-000000000001';
+    const staffId = '16000000-0000-4000-8000-000000000002';
+
+    try {
+      await client.query(`CREATE SCHEMA ${schema}`);
+      await client.query(`SET search_path TO ${schema}`);
+      await client.query(await fs.readFile(MIGRATION_PATH, 'utf8'));
+      if (existingDemoUsers) {
+        await client.query(`
+          INSERT INTO users (id, full_name, email, role)
+          VALUES ($1, 'Existing Owner', 'owner@freshbrew.local', 'OWNER'),
+                 ($2, 'Existing Staff', 'staff@freshbrew.local', 'STAFF')
+        `, [ownerId, staffId]);
+      }
+      const seedSql = await fs.readFile(SEED_PATH, 'utf8');
+      await client.query(seedSql);
+
+      const tables = ['users', 'categories', 'units', 'suppliers', 'inventory_items', 'stock_movements'];
+      const expectedCounts = [2, 5, 5, 4, 12, 20];
+      const snapshots = [];
+
+      for (const [index, table] of tables.entries()) {
+        const { rows } = await client.query(`SELECT * FROM ${table} ORDER BY id`);
+        expect(rows).toHaveLength(expectedCounts[index]);
+        snapshots.push(rows);
+      }
+
+      await client.query(seedSql);
+      for (const [index, table] of tables.entries()) {
+        const { rows } = await client.query(`SELECT * FROM ${table} ORDER BY id`);
+        expect(rows).toEqual(snapshots[index]);
+      }
+
+      const { rows: users } = await client.query('SELECT id, role, is_active, password_hash FROM users ORDER BY role');
+      expect(users.map(({ password_hash, ...user }) => user)).toEqual([
+        { id: ownerId, role: 'OWNER', is_active: true },
+        { id: staffId, role: 'STAFF', is_active: true },
+      ]);
+      expect(await bcrypt.compare('FreshBrewOwner123!', users[0].password_hash)).toBe(true);
+      expect(await bcrypt.compare('FreshBrewStaff123!', users[1].password_hash)).toBe(true);
+
+      const { rows: items } = await client.query('SELECT current_stock, reorder_level FROM inventory_items');
+      const statuses = { OK: 0, LOW: 0, OUT: 0 };
+      for (const item of items) {
+        statuses[computeStockStatus(item.current_stock, item.reorder_level)] += 1;
+      }
+      expect(statuses).toEqual({ OK: 7, LOW: 4, OUT: 1 });
+
+      const { rows: movementSummary } = await client.query(`
+        SELECT COUNT(DISTINCT movement_type)::int AS types,
+          COUNT(DISTINCT FLOOR(EXTRACT(EPOCH FROM (NOW() - created_at)) / 86400))::int AS days,
+          BOOL_AND(created_at BETWEEN NOW() - INTERVAL '7 days' AND NOW()) AS recent,
+          BOOL_AND(created_by = $1) AS owner_recorded
+        FROM stock_movements
+      `, [ownerId]);
+      expect(movementSummary[0]).toEqual({ types: 3, days: 7, recent: true, owner_recorded: true });
+
+      const { rows: brokenChains } = await client.query(`
+        WITH history AS (
+          SELECT *, LAG(stock_after, 1, 0::numeric) OVER (
+            PARTITION BY item_id ORDER BY created_at, id
+          ) AS previous_stock
+          FROM stock_movements
+        )
+        SELECT id FROM history WHERE stock_before <> previous_stock
+      `);
+      expect(brokenChains).toHaveLength(0);
+
+      const { rows: mismatches } = await client.query(`
+        SELECT i.id FROM inventory_items i
+        LEFT JOIN LATERAL (
+          SELECT stock_after FROM stock_movements
+          WHERE item_id = i.id ORDER BY created_at DESC, id DESC LIMIT 1
+        ) m ON TRUE
+        WHERE m.stock_after IS DISTINCT FROM i.current_stock
+      `);
+      expect(mismatches).toHaveLength(0);
+
+      const changedHash = await bcrypt.hash('ChangedDemoPassword!', 4);
+      await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [changedHash, ownerId]);
+      await client.query(seedSql);
+      const { rows: [owner] } = await client.query('SELECT password_hash FROM users WHERE id = $1', [ownerId]);
+      expect(owner.password_hash).toBe(changedHash);
+    } catch (error) {
+      // A failed SQL script may leave a transaction open on this connection.
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      try {
+        await client.query('RESET search_path');
+        await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      } finally {
+        client.release();
+      }
+    }
   });
 });

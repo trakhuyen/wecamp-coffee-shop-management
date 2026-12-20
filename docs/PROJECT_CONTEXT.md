@@ -17,9 +17,10 @@
   - **OUT OF SCOPE (DO NOT generate tables, routes, or code for):**
     - `products`, `product_variants`, `recipe_versions`, `recipe_lines` (Phase 2 scalability ERD only — do not implement).
     - POS integration, automatic deduction from sales, multi-branch, multi-currency, payment/supplier ordering, AI features, cloud deployment, CSV export (unless explicitly requested after Must-Haves are done).
-  - **Authentication (Deferred in Phase 1):**
-    - No login/JWT middleware in Phase 1.
-    - Seed **1 default `OWNER` user** in `users` and resolve/attach its UUID to `stock_movements.created_by` in the service layer (e.g., via a constant/helper or DB lookup for the default owner).
+  - **Authentication (Phase 1):**
+    - Login and current-user endpoints (`POST /api/v1/auth/login`, `GET /api/v1/auth/me`) use bcrypt password verification and JWT authentication (issue #32, PR #33).
+    - Seed **1 default `OWNER` and 1 `STAFF` user** in `users` with bcrypt password hashes. Demo credentials are documented in `README.md`.
+    - The default owner has UUID `16000000-0000-4000-8000-000000000001` on a fresh database. Resolve the active owner from the database when assigning `stock_movements.created_by` so existing owner accounts are supported.
 
 ---
 
@@ -124,7 +125,7 @@ Follow a strict 3-layer separation per feature module:
    - `id UUID PK DEFAULT gen_random_uuid()`
    - `full_name VARCHAR(100) NOT NULL`
    - `email VARCHAR(150) UNIQUE NOT NULL`
-   - `password_hash VARCHAR(255) NULL` *(NULL in Phase 1; Auth deferred)*
+   - `password_hash VARCHAR(255) NULL` *(bcrypt hash required for login; seeded OWNER and STAFF have hashes)*
    - `role VARCHAR(20) NOT NULL DEFAULT 'STAFF'` — `CHECK (role IN ('OWNER', 'STAFF'))`
    - `is_active BOOLEAN NOT NULL DEFAULT TRUE`
    - `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`
