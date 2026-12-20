@@ -1,13 +1,16 @@
 -- FreshBrew Phase 1 demo data. Run after 001_init_core_schema.sql.
--- The default OWNER UUID is 16000000-0000-4000-8000-000000000001.
+-- Fresh databases use OWNER UUID 16000000-0000-4000-8000-000000000001.
 
 BEGIN;
 
-INSERT INTO users (id, full_name, email, role, created_at, updated_at)
+INSERT INTO users (id, full_name, email, password_hash, role, created_at, updated_at)
 VALUES
-  ('16000000-0000-4000-8000-000000000001', 'FreshBrew Owner', 'owner@freshbrew.local', 'OWNER', NOW() - INTERVAL '7 days', NOW() - INTERVAL '7 days'),
-  ('16000000-0000-4000-8000-000000000002', 'FreshBrew Staff', 'staff@freshbrew.local', 'STAFF', NOW() - INTERVAL '7 days', NOW() - INTERVAL '7 days')
-ON CONFLICT (id) DO NOTHING;
+  ('16000000-0000-4000-8000-000000000001', 'FreshBrew Owner', 'owner@freshbrew.local', '$2b$10$eMojj1z/l4Nmmlw9bLQRK.re/R9sF2TMCK.egy37VMoyaYkeHl7IK', 'OWNER', NOW() - INTERVAL '7 days', NOW() - INTERVAL '7 days'),
+  ('16000000-0000-4000-8000-000000000002', 'FreshBrew Staff', 'staff@freshbrew.local', '$2b$10$Q51CANo8GeWuyAA/2iT3derx2c3sU.Sxxg.868Nvvz9wLofESGbLq', 'STAFF', NOW() - INTERVAL '7 days', NOW() - INTERVAL '7 days')
+-- Reuse existing demo accounts by email and backfill only missing passwords.
+ON CONFLICT (email) DO UPDATE
+SET password_hash = EXCLUDED.password_hash, updated_at = NOW()
+WHERE users.password_hash IS NULL AND users.role = EXCLUDED.role AND users.is_active;
 
 INSERT INTO categories (name, description, created_at)
 VALUES
@@ -102,7 +105,7 @@ INSERT INTO stock_movements (
 )
 SELECT i.id,
   CASE WHEN m.movement_type = 'IN' THEN i.default_supplier_id END,
-  '16000000-0000-4000-8000-000000000001'::uuid,
+  (SELECT id FROM users WHERE email = 'owner@freshbrew.local' AND role = 'OWNER' AND is_active),
   m.movement_type, m.reason, m.quantity_delta, m.stock_after - m.quantity_delta,
   m.stock_after, i.unit_cost, m.note, m.created_at
 FROM movement_history m
