@@ -1,6 +1,7 @@
 // Movement transaction & WAC logic
 import pool from "../../config/db.js";
 import ApiError from "../../utils/apiError.js";
+import { computeStockStatus } from "../../utils/stockStatus.js";
 import { computeWeightedAverageCost } from "../../utils/weightedAverageCost.js";
 import { getItemById } from "../items/item.service.js";
 import { MAX_STOCK } from "./movement.schemas.js";
@@ -202,6 +203,13 @@ async function insertMovement(client, values) {
   return toMovement(rows[0]);
 }
 
+export function evaluateRestockAlert(stockAfter, reorderLevel) {
+  return {
+    stockStatus: computeStockStatus(stockAfter, reorderLevel),
+    alertTriggered: stockAfter <= reorderLevel,
+  };
+}
+
 export async function createMovement(input) {
   const client = await pool.connect();
 
@@ -236,9 +244,13 @@ export async function createMovement(input) {
       note: input.note || null,
     });
     const item = await getItemById(lockedItem.id, client);
+    const { stockStatus, alertTriggered } = evaluateRestockAlert(
+      stockAfter,
+      lockedItem.reorder_level
+    );
 
     await client.query("COMMIT");
-    return { movement, item };
+    return { movement, item, stockStatus, alertTriggered };
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
