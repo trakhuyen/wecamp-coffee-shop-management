@@ -48,6 +48,30 @@ const ITEM_SELECT = `
   ${ITEM_FROM}
 `;
 
+const ALERT_ITEM_SELECT = `
+  SELECT
+    i.id,
+    i.sku,
+    i.name,
+    i.category_id,
+    c.name AS category_name,
+    i.unit_id,
+    u.code AS unit_code,
+    u.name AS unit_name,
+    i.default_supplier_id,
+    s.id AS supplier_id,
+    s.name AS default_supplier_name,
+    s.contact_person AS supplier_contact_person,
+    s.phone AS supplier_phone,
+    s.email AS supplier_email,
+    i.current_stock,
+    i.reorder_level,
+    i.unit_cost,
+    i.created_at,
+    i.updated_at
+  ${ITEM_FROM}
+`;
+
 const UPDATABLE_COLUMNS = {
   name: 'name',
   categoryId: 'category_id',
@@ -79,6 +103,28 @@ function mapItemRow(row) {
     stockStatus: computeStockStatus(currentStock, reorderLevel),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+function mapAlertItemRow(row) {
+  const base = mapItemRow(row);
+
+  return {
+    ...base,
+    unit: {
+      id: row.unit_id,
+      code: row.unit_code,
+      name: row.unit_name,
+    },
+    defaultSupplier: row.supplier_id
+      ? {
+          id: row.supplier_id,
+          name: row.default_supplier_name,
+          contactPerson: row.supplier_contact_person ?? null,
+          phone: row.supplier_phone ?? null,
+          email: row.supplier_email ?? null,
+        }
+      : null,
   };
 }
 
@@ -147,6 +193,52 @@ export async function listItems({
       limit,
       total,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    },
+  };
+}
+
+export async function listAlertItems({ status } = {}) {
+  const conditions = [
+    'i.deleted_at IS NULL',
+    'i.current_stock <= i.reorder_level',
+  ];
+  const params = [];
+
+  if (status) {
+    params.push(status);
+    conditions.push(`${STOCK_STATUS_SQL} = $${params.length}`);
+  }
+
+  const { rows } = await query(
+    `${ALERT_ITEM_SELECT}
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY
+       CASE WHEN i.current_stock <= 0 THEN 0 ELSE 1 END ASC,
+       i.current_stock / NULLIF(i.reorder_level, 0) ASC NULLS FIRST,
+       i.current_stock ASC,
+       i.name ASC,
+       i.id ASC`,
+    params
+  );
+
+  const items = rows.map(mapAlertItemRow);
+  let lowCount = 0;
+  let outCount = 0;
+
+  for (const item of items) {
+    if (item.stockStatus === 'OUT') {
+      outCount += 1;
+    } else if (item.stockStatus === 'LOW') {
+      lowCount += 1;
+    }
+  }
+
+  return {
+    items,
+    meta: {
+      total: items.length,
+      lowCount,
+      outCount,
     },
   };
 }

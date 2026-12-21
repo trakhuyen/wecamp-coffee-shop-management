@@ -3,6 +3,7 @@ import Joi from "joi";
 
 export const ITEM_SORT_FIELDS = Object.freeze(["name", "currentStock", "updatedAt"]);
 export const STOCK_STATUSES = Object.freeze(["OK", "LOW", "OUT"]);
+export const ALERT_STATUSES = Object.freeze(["LOW", "OUT"]);
 
 export const listItemsQuerySchema = Joi.object({
   search: Joi.string().trim().max(100).allow(""),
@@ -13,4 +14,8 @@ export const listItemsQuerySchema = Joi.object({
   sortOrder: Joi.string().lowercase().valid("asc", "desc").default("asc"),
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(20),
+});
+
+export const listAlertsQuerySchema = Joi.object({
+  status: Joi.string().uppercase().valid(...ALERT_STATUSES),
 });
