@@ -266,9 +266,15 @@ Follow a strict 3-layer separation per feature module:
   - `PUT /api/v1/items/:id` — Update item metadata (`name`, `sku`, `categoryId`, `unitId`, `defaultSupplierId`, `reorderLevel`, `unitCost`). Do **not** mutate `currentStock` directly via `PUT` (use `/movements`).
   - `DELETE /api/v1/items/:id` — Soft delete (`deleted_at = NOW()`). Returns `200`.
 - **Stock Movements**
-  - `POST /api/v1/movements` — Record `IN` (supports optional `supplierId`, `unitCost`), `OUT`, or `ADJUST`. Returns `201` with movement record, updated item stock, `stockStatus`, and `alertTriggered`.
-  - `GET /api/v1/movements` — Global movement history. Query params: `itemId`, `type` (`IN | OUT | ADJUST`), `from` (ISO date), `to` (ISO date), `page`, `limit`.
-  - `GET /api/v1/items/:id/movements` — Convenience alias for single-item movement history (or use `GET /api/v1/movements?itemId=:id`).
+  - `POST /api/v1/movements` — Record a stock change. Returns `201` with `{ movement, item }`, where `item` has the same fields as `GET /api/v1/items/:id`. Top-level `stockStatus` and `alertTriggered` are added in #20.
+    - Common fields: `itemId`, `movementType`, `reason`, optional `note`.
+    - `IN`: `quantity` (`> 0`), optional `supplierId`, `unitCost` (`>= 0`). Reason: `DELIVERY`. Without `supplierId`, uses the item's default supplier, or no supplier if that one was soft-deleted. Without `unitCost`, the item's cost stays the same.
+    - `OUT`: `quantity` (`> 0`). Reason: `DAILY_USAGE`, `WASTE` or `SPOILAGE`.
+    - `ADJUST`: exactly one of `actualCounted` (`>= 0`) or signed `quantityDelta`. Reason: `CORRECTION`.
+    - Quantities allow up to 3 decimals and `unitCost` up to 2. Both must be JSON numbers, not strings. Fields that do not belong to the movement type are rejected. `INITIAL_STOCK` is reserved for `POST /api/v1/items`.
+    - Errors: `400` (`VALIDATION_ERROR`, `INSUFFICIENT_STOCK`, `NO_STOCK_CHANGE`, `DEFAULT_OWNER_NOT_FOUND`), `404` (`NOT_FOUND` for an unknown or soft-deleted item or supplier).
+  - `GET /api/v1/movements` — Global movement history, newest first, including soft-deleted items. Query params: `itemId`, `supplierId`, `type` (`IN | OUT | ADJUST`), `from`, `to` (`YYYY-MM-DD`, both inclusive), `page`, `limit` (default `20`, max `100`).
+  - `GET /api/v1/items/:id/movements` — Movement history of one active item, newest first. Query params: `page`, `limit` only. Returns `404` if the item is unknown or soft-deleted.
 - **Dashboard**
   - `GET /api/v1/dashboard/summary` — Must-Have: `totalItems`, `lowStockCount`, `outOfStockCount`, `totalStockValue` (`SUM(current_stock * unit_cost)`), `lowStockItems` (list of `LOW` and `OUT` items), `recentActivity` (latest N movements).
   - `GET /api/v1/dashboard/usage-stats` — Nice-to-Have: Query `days=7|30`. Daily `OUT` usage totals and top used items.
