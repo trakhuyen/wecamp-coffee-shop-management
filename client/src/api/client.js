@@ -5,6 +5,7 @@
 // Pages never call fetch directly: they use ./items, ./movements, ./dashboard, ./masterData.
 
 export const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
+export const AUTH_TOKEN_KEY = 'freshbrew-auth-token';
 const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api/v1').replace(/\/$/, '');
 
 export class ApiError extends Error {
@@ -47,11 +48,16 @@ function toQuery(params = {}) {
 
 /** Returns { data, meta } from the envelope. Throws ApiError on any error response. */
 export async function http(method, path, { params, body } = {}) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   let res;
   try {
     res = await fetch(`${BASE_URL}${path}${toQuery(params)}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

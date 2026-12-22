@@ -210,7 +210,19 @@ export function evaluateRestockAlert(stockAfter, reorderLevel) {
   };
 }
 
-export async function createMovement(input) {
+async function resolveCreatedBy(client, userId) {
+  if (!userId) return getDefaultOwnerId(client);
+  const { rows } = await client.query(
+    "SELECT id FROM users WHERE id = $1 AND is_active = TRUE",
+    [userId]
+  );
+  if (rows.length === 0) {
+    throw new ApiError(401, "UNAUTHORIZED", "Invalid or inactive user");
+  }
+  return rows[0].id;
+}
+
+export async function createMovement(input, userId) {
   const client = await pool.connect();
 
   try {
@@ -221,7 +233,7 @@ export async function createMovement(input) {
     const quantityDelta = resolveQuantityDelta(input, stockBefore);
     const stockAfter = computeStockAfter(stockBefore, quantityDelta);
     const supplierId = await resolveSupplierId(client, input, lockedItem.default_supplier_id);
-    const createdBy = await getDefaultOwnerId(client);
+    const createdBy = await resolveCreatedBy(client, userId);
     const { newUnitCost, unitCostAtTime } = resolveUnitCosts(input, lockedItem);
 
     await client.query(

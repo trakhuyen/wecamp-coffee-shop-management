@@ -1,7 +1,8 @@
 // App shell (#9): sidebar navigation + page outlet shared by every route.
 // Add a page by adding one entry to NAV and one <Route> in App.jsx.
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { getStoredAuth, logout, subscribeAuth } from '../api/auth';
 import Icon from './Icon';
 
 const NAV = [
@@ -18,6 +19,9 @@ const link = ({ isActive }) =>
 
 export default function Layout() {
   const { hash, pathname } = useLocation();
+  const [auth, setAuth] = useState(() => getStoredAuth());
+
+  useEffect(() => subscribeAuth(() => setAuth(getStoredAuth())), []);
 
   // Support links like "/#restock-alerts" from the bell icon.
   useEffect(() => {
@@ -43,6 +47,28 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-3 border-t border-white/15 pt-3 md:mt-auto">
+          {auth.user ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-white">{auth.user.fullName}</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/75">{auth.user.role}</p>
+              </div>
+              <button
+                type="button"
+                onClick={logout}
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-white/90 transition hover:bg-white/15"
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <NavLink to="/login" className={link}>
+              <Icon name="user" size={18} />
+              <span className="whitespace-nowrap">Sign in</span>
+            </NavLink>
+          )}
+        </div>
       </aside>
       <main className="min-w-0 flex-1">
         <Outlet />

@@ -15,6 +15,6 @@ export async function listItemMovements(req, res) {
 }
 
 export async function createMovement(req, res) {
-  const data = await movementService.createMovement(req.validate.body);
+  const data = await movementService.createMovement(req.validate.body, req.user?.id);
   res.status(201).json({ success: true, data });
 }

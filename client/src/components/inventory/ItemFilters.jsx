@@ -48,6 +48,7 @@ export default function ItemFilters({ search, categoryId, status, onChange, onRe
       </label>
       <select id="filter-status" className={selectClass(false, 'w-auto min-w-36')} value={status} onChange={(e) => onChange({ status: e.target.value })}>
         <option value="">All status</option>
+        <option value="LOW,OUT">Needs restock</option>
         {Object.entries(STATUS_LABEL).map(([value, label]) => (
           <option key={value} value={value}>
             {label}

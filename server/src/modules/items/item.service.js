@@ -165,7 +165,14 @@ export async function listItems({
   }
   if (categoryId) conditions.push(`i.category_id = ${addParam(categoryId)}`);
   if (supplierId) conditions.push(`i.default_supplier_id = ${addParam(supplierId)}`);
-  if (status) conditions.push(`${STOCK_STATUS_SQL} = ${addParam(status)}`);
+  if (status) {
+    const statuses = status.split(',').filter(Boolean);
+    if (statuses.length === 1) {
+      conditions.push(`${STOCK_STATUS_SQL} = ${addParam(statuses[0])}`);
+    } else if (statuses.length > 1) {
+      conditions.push(`${STOCK_STATUS_SQL} = ANY(${addParam(statuses)}::text[])`);
+    }
+  }
 
   const where = `WHERE ${conditions.join(' AND ')}`;
   const column = SORT_COLUMNS[sortBy] ?? SORT_COLUMNS.name;
