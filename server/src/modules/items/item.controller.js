@@ -10,6 +10,16 @@ export async function getItems(req, res) {
   });
 }
 
+export async function getItemAlerts(req, res) {
+  const result = await itemService.listAlertItems(req.validate?.query ?? {});
+
+  res.status(200).json({
+    success: true,
+    data: result.items,
+    meta: result.meta,
+  });
+}
+
 export async function getItem(req, res) {
   const item = await itemService.getItemById(req.params.id);
 

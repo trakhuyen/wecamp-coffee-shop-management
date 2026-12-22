@@ -2,11 +2,12 @@ import { Router } from 'express';
 import Joi from 'joi';
 import ApiError from '../../utils/apiError.js';
 import validateRequest from '../../middlewares/validate.js';
-import { listItemsQuerySchema } from './item.schemas.js';
+import { listAlertsQuerySchema, listItemsQuerySchema } from './item.schemas.js';
 import {
   createItem,
   deleteItem,
   getItem,
+  getItemAlerts,
   getItems,
   updateItem,
 } from './item.controller.js';
@@ -64,6 +65,7 @@ function validate(schema, target = 'body') {
 }
 
 router.get('/', validateRequest({ query: listItemsQuerySchema }), getItems);
+router.get('/alerts', validateRequest({ query: listAlertsQuerySchema }), getItemAlerts);
 router.get('/:id', validate(idParamSchema, 'params'), getItem);
 router.post('/', validate(createItemSchema, 'body'), createItem);
 router.put('/:id', validate(idParamSchema, 'params'), validate(updateItemSchema, 'body'), updateItem);

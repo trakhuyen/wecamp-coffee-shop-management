@@ -160,7 +160,14 @@ describe("POST /api/v1/movements IN", () => {
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
-    expect(Object.keys(res.body.data).sort()).toEqual(["item", "movement"]);
+    expect(Object.keys(res.body.data).sort()).toEqual([
+      "alertTriggered",
+      "item",
+      "movement",
+      "stockStatus",
+    ]);
+    expect(res.body.data.stockStatus).toBe("OK");
+    expect(res.body.data.alertTriggered).toBe(false);
     expect(res.body.data.movement).toEqual({
       id: expect.any(String),
       itemId,
