@@ -1,4 +1,4 @@
-import { USE_MOCK, http, toPage } from './client';
+import { MAX_LIST_LIMIT, USE_MOCK, http, toPage } from './client';
 import { mockDb } from './mock/db';
 import { normalizeItem } from './items';
 import { getLookups } from './masterData';
@@ -29,7 +29,7 @@ export async function listMovements(params = {}) {
 }
 
 /** GET /api/v1/items/:id/movements  -> movement[] (newest first) */
-export async function listItemMovements(itemId, params = { limit: 200 }) {
+export async function listItemMovements(itemId, params = { limit: MAX_LIST_LIMIT }) {
   const res = USE_MOCK ? await mockDb.listMovements({ ...params, itemId }) : await http('GET', `/items/${itemId}/movements`, { params });
   return toPage(res, params).rows.map(normalizeMovement);
 }

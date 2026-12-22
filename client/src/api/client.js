@@ -6,6 +6,8 @@
 
 export const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
 export const AUTH_TOKEN_KEY = 'freshbrew-auth-token';
+// Backend list endpoints accept at most limit=100 (see server item/movement schemas).
+export const MAX_LIST_LIMIT = 100;
 const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api/v1').replace(/\/$/, '');
 
 export class ApiError extends Error {

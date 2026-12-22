@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../Icon';
 import { selectClass } from '../FormField';
 import { listItems } from '../../api/items';
+import { MAX_LIST_LIMIT } from '../../api/client';
 import { MOVEMENT_LABEL, MOVEMENT_TYPES, isoDay } from '../../utils/stock';
 
 const dateInput = 'w-[8.6rem] bg-transparent text-sm text-ink-900 outline-none [&::-webkit-calendar-picker-indicator]:opacity-50';
@@ -11,7 +12,7 @@ const dateInput = 'w-[8.6rem] bg-transparent text-sm text-ink-900 outline-none [
 export default function HistoryFilters({ itemId, from, to, type, onChange }) {
   const [items, setItems] = useState([]);
   useEffect(() => {
-    listItems({ limit: 500, sortBy: 'name', sortOrder: 'asc' })
+    listItems({ limit: MAX_LIST_LIMIT, sortBy: 'name', sortOrder: 'asc' })
       .then((r) => setItems(r.rows))
       .catch(() => setItems([]));
   }, []);
