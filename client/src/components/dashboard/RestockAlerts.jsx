@@ -20,7 +20,7 @@ export default function RestockAlerts({ items, onStockIn }) {
           </p>
         </div>
         {items.length > MAX_ALERTS && (
-          <Link to="/inventory?status=LOW" className="text-sm font-semibold text-brand-700 hover:underline">
+          <Link to="/inventory?status=LOW,OUT" className="text-sm font-semibold text-brand-700 hover:underline">
             View all
           </Link>
         )}

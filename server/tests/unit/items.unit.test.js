@@ -54,11 +54,19 @@ describe("listItemsQuerySchema", () => {
     expect(value).toMatchObject({ page: 2, limit: 50, status: "LOW", sortOrder: "desc" });
   });
 
+  it("accepts comma-separated stock statuses and deduplicates them", () => {
+    const { value, error } = listItemsQuerySchema.validate({ status: "low,out,low" });
+    expect(error).toBeUndefined();
+    expect(value.status).toBe("LOW,OUT");
+  });
+
   it.each([
     ["limit above 100", { limit: "101" }],
     ["limit 0", { limit: "0" }],
     ["page 0", { page: "0" }],
     ["unknown status", { status: "EMPTY" }],
+    ["partially unknown status list", { status: "LOW,EMPTY" }],
+    ["empty status list", { status: "," }],
     ["unknown sortBy", { sortBy: "sku; DROP TABLE inventory_items" }],
     ["non-UUID categoryId", { categoryId: "abc" }],
     ["unknown parameter", { foo: "bar" }],
@@ -123,6 +131,13 @@ describe("GET /api/v1/items", () => {
     expect(sql).toContain("i.category_id = $1");
     expect(sql).toMatch(/END = \$2/);
     expect(params.slice(0, 2)).toEqual([ROW.category_id, "OUT"]);
+  });
+
+  it("filters by multiple comma-separated statuses using ANY", async () => {
+    await request(app).get("/api/v1/items?status=LOW,OUT");
+    const [sql, params] = listCall();
+    expect(sql).toMatch(/END = ANY\(\$1::text\[\]\)/);
+    expect(params[0]).toEqual(["LOW", "OUT"]);
   });
 
   it("filters by default supplier", async () => {

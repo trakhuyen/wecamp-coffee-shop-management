@@ -185,7 +185,10 @@ export const mockDb = {
     const catName = (r) => CATEGORIES.find((c) => c.id === r.categoryId)?.name;
     if (q) rows = rows.filter((r) => has(r.name, q) || has(r.sku, q) || has(catName(r), q));
     if (categoryId) rows = rows.filter((r) => r.categoryId === categoryId);
-    if (status) rows = rows.filter((r) => r.stockStatus === status);
+    if (status) {
+      const allowed = new Set(String(status).toUpperCase().split(','));
+      rows = rows.filter((r) => allowed.has(r.stockStatus));
+    }
     const dir = sortOrder === 'desc' ? -1 : 1;
     const key = { name: 'name', currentStock: 'currentStock', updatedAt: 'updatedAt' }[sortBy] ?? 'name';
     rows.sort((a, b) => (key === 'currentStock' ? a[key] - b[key] : String(a[key]).localeCompare(String(b[key]))) * dir);
