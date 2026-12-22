@@ -1,5 +1,6 @@
 import { Router } from "express";
 import validate from "../../middlewares/validate.js";
+import { optionalAuth } from "../../middlewares/requireAuth.js";
 import { createMovement, listItemMovements, listMovements } from "./movement.controller.js";
 import {
   createMovementBodySchema,
@@ -11,7 +12,7 @@ import {
 const router = Router();
 
 router.get("/", validate({ query: listMovementsQuerySchema }), listMovements);
-router.post("/", validate({ body: createMovementBodySchema }), createMovement);
+router.post("/", optionalAuth, validate({ body: createMovementBodySchema }), createMovement);
 
 export const itemMovementRouter = Router({ mergeParams: true });
 
