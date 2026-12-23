@@ -72,7 +72,7 @@ Phase 1 MVP inventory management backend and frontend built with Node.js, Expres
 
 - Node.js (v20+ recommended) and npm
 - Git
-- Docker Desktop (installed and running)
+- PostgreSQL 16, either through Docker Desktop (installed and running, see step 2) or installed directly on your machine (see step 2b)
 
 ### 1. Environment Setup
 
@@ -115,6 +115,27 @@ Reset the database and re-run schema & seed (deletes local data):
 docker compose down -v
 docker compose up -d
 ```
+
+### 2b. Without Docker: Use a Local PostgreSQL 16
+
+If PostgreSQL 16 is installed on your machine and listening on port 5432 with user `postgres` / password `postgres` (the values in `server/.env`), create the database and load the schema and seed with `psql`. Run from the repository root; `psql` must be on your `PATH` (or call it by its full path, e.g. `C:\Program Files\PostgreSQL\16\bin\psql.exe`).
+
+- **PowerShell:**
+  ```powershell
+  $env:PGPASSWORD = "postgres"
+  psql -U postgres -c "CREATE DATABASE freshbrew"
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/001_init_core_schema.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/001_dev_seed.sql
+  ```
+- **Bash:**
+  ```bash
+  export PGPASSWORD=postgres
+  psql -U postgres -c "CREATE DATABASE freshbrew"
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/001_init_core_schema.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/001_dev_seed.sql
+  ```
+
+If your user, password or port differ, update `DATABASE_URL` in `server/.env` to match. Skip step 3 below; the seed details and demo accounts in it still apply.
 
 ### 3. Run Database Migration Manually (If Needed)
 
@@ -171,9 +192,38 @@ npm run dev
 
 The API server runs at `http://localhost:5000` (check `http://localhost:5000/api/v1/health`).
 
-### 5. Run Tests
+### 5. Install Dependencies & Run Frontend
 
-Ensure PostgreSQL 16 is running (`docker compose up -d`). Integration tests automatically target a separate `freshbrew_test` database (or `TEST_DATABASE_URL` if set) so dev data is untouched:
+In a second terminal, create `client/.env` from `client/.env.example`, then start Vite:
+
+- **PowerShell:**
+  ```powershell
+  Copy-Item client/.env.example client/.env
+  cd client
+  npm install
+  npm run dev
+  ```
+- **Bash:**
+  ```bash
+  cp client/.env.example client/.env
+  cd client
+  npm install
+  npm run dev
+  ```
+
+Open `http://localhost:5173`. `client/.env` chooses where the data comes from:
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `VITE_USE_MOCK` | `true` (default) | Use in-browser mock data. No backend or database needed; changes reset on reload. |
+| `VITE_USE_MOCK` | `false` | Call the real Express API. Start the backend (step 4) first. |
+| `VITE_API_URL` | `http://localhost:5000/api/v1` | Backend base URL used when `VITE_USE_MOCK=false`. Change it if the backend runs on another port. |
+
+Restart `npm run dev` after editing `client/.env`. Sign in at `/login` with a demo account from step 3.
+
+### 6. Run Tests
+
+Ensure PostgreSQL 16 is running (`docker compose up -d`, or your local PostgreSQL service). Integration tests automatically target a separate `freshbrew_test` database (or `TEST_DATABASE_URL` if set) so dev data is untouched:
 
 ```powershell
 cd server
