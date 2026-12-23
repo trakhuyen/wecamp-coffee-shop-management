@@ -7,6 +7,7 @@ import { listItemMovements } from '../api/movements';
 import useAsync from '../hooks/useAsync';
 import Button from '../components/Button';
 import StatusBadge from '../components/StatusBadge';
+import ItemThumb from '../components/ItemThumb';
 import PageHeader, { PageBody } from '../components/PageHeader';
 import { selectClass } from '../components/FormField';
 import { Card, EmptyState, ErrorState, Spinner } from '../components/States';
@@ -93,6 +94,7 @@ export default function ItemDetail() {
         <Card className="px-6 py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
+              <ItemThumb sku={it.sku} name={it.name} size="lg" />
               <h2 className="text-lg font-semibold text-ink-900">{it.name}</h2>
               <StatusBadge status={it.stockStatus} />
             </div>

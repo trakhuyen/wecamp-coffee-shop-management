@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom';
 import Button from '../Button';
 import Icon from '../Icon';
+import ItemThumb from '../ItemThumb';
 import { Card } from '../States';
 import { formatQty } from '../../utils/stock';
 
@@ -41,6 +42,7 @@ export default function RestockAlerts({ items, onStockIn }) {
             return (
               <li key={it.id} className="flex items-center gap-3 rounded-2xl bg-cream-100 px-4 py-3">
                 <Icon name="alert" size={20} className={out ? 'text-out-fg' : 'text-low-fg'} />
+                <ItemThumb sku={it.sku} name={it.name} size="md" />
                 <div className="min-w-0 flex-1">
                   <Link to={`/inventory/${it.id}`} className="block truncate text-sm font-semibold text-ink-900 hover:underline" title={it.name}>
                     {it.name}

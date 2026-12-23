@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import StatusBadge from '../StatusBadge';
 import { IconButton } from '../Button';
 import Icon from '../Icon';
+import ItemThumb from '../ItemThumb';
 import { formatQty } from '../../utils/stock';
 
 export const th = 'px-3 py-3.5 text-left text-[11px] font-medium tracking-wider text-ink-500 uppercase whitespace-nowrap';
@@ -45,9 +46,12 @@ export default function ItemTable({ items, stockSort = '', onSortStock, onEdit, 
             <tr key={it.id} onClick={() => navigate(`/inventory/${it.id}`)} className="cursor-pointer transition hover:bg-cream-50">
               <td className={`${td} max-w-48 truncate font-semibold text-ink-900`} title={it.name}>
                 {/* Real link for keyboard and screen-reader users; the row click is a mouse shortcut. */}
-                <a href={`/inventory/${it.id}`} onClick={(e) => e.preventDefault()} className="hover:text-brand-700 focus-visible:underline">
-                  {it.name}
-                </a>
+                <span className="flex items-center gap-2.5">
+                  <ItemThumb sku={it.sku} name={it.name} />
+                  <a href={`/inventory/${it.id}`} onClick={(e) => e.preventDefault()} className="truncate hover:text-brand-700 focus-visible:underline">
+                    {it.name}
+                  </a>
+                </span>
               </td>
               <td className={`${td} font-mono text-xs text-ink-500`}>{it.sku || '—'}</td>
               <td className={`${td} text-ink-500`}>{it.categoryName || '—'}</td>
