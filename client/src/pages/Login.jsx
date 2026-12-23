@@ -46,82 +46,87 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-cream-100 px-4 py-10">
-      <div className="w-full max-w-md rounded-3xl border border-cream-200 bg-white p-8 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-700 text-cream-100">
-            <Icon name="cup" size={22} />
-          </span>
-          <div>
-            <h1 className="text-xl font-semibold text-ink-900">FreshBrew</h1>
-            <p className="text-sm text-ink-500">Sign in to record stock movements</p>
+    // #49 Two-column layout from the Figma wireframe "08 · Login"; the illustration is hidden on small screens.
+    <div className="grid min-h-screen grid-cols-1 bg-white lg:grid-cols-2">
+      <div className="hidden items-center justify-center p-10 lg:flex">
+        <img src="/images/login-illustration.webp" alt="" width="720" height="860" className="h-auto max-h-[86vh] w-full max-w-xl object-contain" />
+      </div>
+      <div className="flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 text-cream-100">
+              <Icon name="cup" size={20} />
+            </span>
+            <span className="text-2xl font-semibold text-ink-900">FreshBrew</span>
           </div>
-        </div>
+          <h1 className="mt-6 text-3xl font-semibold text-ink-900">Log in</h1>
+          <p className="mt-1 text-sm text-ink-500">Sign in to manage your coffee shop inventory</p>
 
-        {formError && (
-          <div
-            role="alert"
-            className="mt-5 flex items-start gap-2.5 rounded-xl border border-out-fg/25 bg-out-bg px-3.5 py-2.5 text-sm text-out-fg"
-          >
-            <Icon name="alert" size={18} className="mt-0.5" />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
-          <FormField id="login-email" label="Email" required error={fieldErrors.email}>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              placeholder="owner@freshbrew.local"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass(Boolean(fieldErrors.email))}
-            />
-          </FormField>
-
-          <FormField id="login-password" label="Password" required error={fieldErrors.password}>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass(Boolean(fieldErrors.password))}
-            />
-          </FormField>
-
-          <Button type="submit" loading={submitting} className="mt-2 h-11 w-full">
-            Sign in
-          </Button>
-        </form>
-
-        <div className="mt-6 rounded-2xl border border-cream-200 bg-cream-50 p-3.5 text-xs text-ink-700">
-          <p className="font-medium text-ink-900">Demo accounts</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemo('owner@freshbrew.local', 'FreshBrewOwner123!')}
-              className="rounded-lg border border-cream-300 bg-white px-2.5 py-1 font-medium text-ink-900 transition hover:bg-cream-100"
+          {formError && (
+            <div
+              role="alert"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-out-fg/25 bg-out-bg px-3.5 py-2.5 text-sm text-out-fg"
             >
-              Use Owner
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('staff@freshbrew.local', 'FreshBrewStaff123!')}
-              className="rounded-lg border border-cream-300 bg-white px-2.5 py-1 font-medium text-ink-900 transition hover:bg-cream-100"
-            >
-              Use Staff
-            </button>
-          </div>
-        </div>
+              <Icon name="alert" size={18} className="mt-0.5" />
+              <span>{formError}</span>
+            </div>
+          )}
 
-        <div className="mt-5 text-center">
-          <Link to="/" className="text-sm font-medium text-brand-700 hover:underline">
-            Back to Dashboard
-          </Link>
+          <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
+            <FormField id="login-email" label="Email" required error={fieldErrors.email}>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                placeholder="owner@freshbrew.local"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputClass(Boolean(fieldErrors.email))}
+              />
+            </FormField>
+
+            <FormField id="login-password" label="Password" required error={fieldErrors.password}>
+              <input
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputClass(Boolean(fieldErrors.password))}
+              />
+            </FormField>
+
+            <Button type="submit" loading={submitting} className="mt-2 h-11 w-full">
+              Sign in
+            </Button>
+          </form>
+
+          <div className="mt-6 rounded-2xl border border-cream-200 bg-cream-50 p-3.5 text-xs text-ink-700">
+            <p className="font-medium text-ink-900">Demo accounts</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => fillDemo('owner@freshbrew.local', 'FreshBrewOwner123!')}
+                className="rounded-lg border border-cream-300 bg-white px-2.5 py-1 font-medium text-ink-900 transition hover:bg-cream-100"
+              >
+                Use Owner
+              </button>
+              <button
+                type="button"
+                onClick={() => fillDemo('staff@freshbrew.local', 'FreshBrewStaff123!')}
+                className="rounded-lg border border-cream-300 bg-white px-2.5 py-1 font-medium text-ink-900 transition hover:bg-cream-100"
+              >
+                Use Staff
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 text-center">
+            <Link to="/" className="text-sm font-medium text-brand-700 hover:underline">
+              Back to Dashboard
+            </Link>
+          </div>
         </div>
       </div>
     </div>
