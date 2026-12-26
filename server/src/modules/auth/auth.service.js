@@ -1,6 +1,7 @@
 // Auth business logic: password check and JWT issue/verify
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import env from "../../config/env.js";
 import pool from "../../config/db.js";
 import ApiError from "../../utils/apiError.js";
 
@@ -9,7 +10,7 @@ import ApiError from "../../utils/apiError.js";
 const DUMMY_HASH = bcrypt.hashSync("freshbrew-dummy-password", 10);
 
 function jwtSecret() {
-  const secret = process.env.JWT_SECRET;
+  const secret = env.jwtSecret;
   if (!secret) throw new Error("JWT_SECRET is not set");
   return secret;
 }
@@ -35,7 +36,7 @@ export async function login({ email, password }) {
 
   const token = jwt.sign({ role: user.role }, jwtSecret(), {
     subject: user.id,
-    expiresIn: process.env.JWT_EXPIRES_IN || "8h",
+    expiresIn: env.jwtExpiresIn,
   });
   return { token, user: toUser(user) };
 }
