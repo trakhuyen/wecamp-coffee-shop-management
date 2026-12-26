@@ -5,10 +5,19 @@ import validate from "../../src/middlewares/validate.js";
 import errorHandler from "../../src/middlewares/errorHandler.js";
 import { computeStockStatus } from "../../src/utils/stockStatus.js";
 
-test("computeStockStatus", () => {
-  expect(computeStockStatus(0, 5)).toBe("OUT");
-  expect(computeStockStatus(5, 5)).toBe("LOW");
-  expect(computeStockStatus(6, 5)).toBe("OK");
+describe("computeStockStatus", () => {
+  it.each([
+    [0, 5, "OUT"],
+    [0, 0, "OUT"],
+    [0.001, 5, "LOW"],
+    [2.5, 2.5, "LOW"],
+    [5, 5, "LOW"],
+    [2.501, 2.5, "OK"],
+    [6, 5, "OK"],
+    [0.001, 0, "OK"],
+  ])("stock %d with reorder level %d is %s", (currentStock, reorderLevel, expected) => {
+    expect(computeStockStatus(currentStock, reorderLevel)).toBe(expected);
+  });
 });
 
 test("validate rejects a bad body", async () => {

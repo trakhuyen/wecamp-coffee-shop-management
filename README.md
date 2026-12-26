@@ -223,11 +223,20 @@ Restart `npm run dev` after editing `client/.env`. Sign in at `/login` with a de
 
 ### 6. Run Tests
 
-Ensure PostgreSQL 16 is running (`docker compose up -d`, or your local PostgreSQL service). Integration tests automatically target a separate `freshbrew_test` database (or `TEST_DATABASE_URL` if set) so dev data is untouched:
+Run from `server/` after `npm install`:
+
+| Command | Runs | Needs PostgreSQL |
+| --- | --- | --- |
+| `npm run test:unit` | `tests/unit/`: stock status, weighted average cost, Joi schemas and mocked APIs | No |
+| `npm run test:int` | `tests/integration/`: APIs, transactions, concurrency, soft delete and the demo flow | Yes |
+| `npm test` | Everything | Yes |
+
+For integration tests, start PostgreSQL 16 first (`docker compose up -d`, or your local PostgreSQL service) and create `server/.env` (step 1). The tests create and reset their own `freshbrew_test*` databases on the server from `TEST_DATABASE_URL`, or `DATABASE_URL` if it is not set, so demo data in `freshbrew` is not changed. The database user must be allowed to create databases.
+
+To run one file, pass part of its name:
 
 ```powershell
-cd server
-npm run test:int
+npm test -- movements.int
 ```
 
 ## License
