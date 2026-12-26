@@ -276,8 +276,10 @@ Follow a strict 3-layer separation per feature module:
   - `GET /api/v1/movements` — Global movement history, newest first, including soft-deleted items. Query params: `itemId`, `supplierId`, `type` (`IN | OUT | ADJUST`), `from`, `to` (`YYYY-MM-DD`, both inclusive), `page`, `limit` (default `20`, max `100`).
   - `GET /api/v1/items/:id/movements` — Movement history of one active item, newest first. Query params: `page`, `limit` only. Returns `404` if the item is unknown or soft-deleted.
 - **Dashboard**
-  - `GET /api/v1/dashboard/summary` — Must-Have: `totalItems`, `lowStockCount`, `outOfStockCount`, `totalStockValue` (`SUM(current_stock * unit_cost)`), `lowStockItems` (list of `LOW` and `OUT` items), `recentActivity` (latest N movements).
-  - `GET /api/v1/dashboard/usage-stats` — Nice-to-Have: Query `days=7|30`. Daily `OUT` usage totals and top used items.
+  - `GET /api/v1/dashboard/summary` — Must-Have: `totalItems`, `lowStockCount`, `outOfStockCount`, `totalStockValue` (`SUM(current_stock * unit_cost)`, 2 decimals), `lowStockItems` (`LOW` and `OUT` items, same shape and order as `GET /api/v1/items/alerts`), `recentActivity` (10 latest movements, same shape as `GET /api/v1/movements`). Soft-deleted items are excluded everywhere, including `recentActivity`.
+  - `GET /api/v1/dashboard/usage-stats` — Nice-to-Have: Query `days=7|30` (default `7`, today included), otherwise `400`. Counts `OUT` movements only and returns `{ days, dailyUsage, topUsedItems }`.
+    - `dailyUsage`: one `{ date, totalQuantity, movementCount }` per day, oldest first; days without usage are `0`. Quantities of different units are added together, and usage of soft-deleted items is kept.
+    - `topUsedItems`: up to 5 active items by total quantity, `{ itemId, itemName, itemSku, unitCode, totalUsed, movementCount }`.
 
 ### Standardized JSON Response Envelope
 - **Success (`200 OK`, `201 Created`):**
