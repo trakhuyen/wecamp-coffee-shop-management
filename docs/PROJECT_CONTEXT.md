@@ -73,7 +73,7 @@ wecamp-coffee-shop-management/
 │   │   │   ├── master-data/            # master.routes / controller / service / repository / schemas
 │   │   │   ├── auth/                   # auth.routes / controller / service / repository / schemas
 │   │   │   ├── health/                 # health.routes / controller / service / repository
-│   │   │   └── dashboard/              # dashboard.* (stats API, #13)
+│   │   │   └── dashboard/              # dashboard.routes / controller / service / repository / schemas
 │   │   └── utils/
 │   │       ├── apiError.js             # Custom ApiError(statusCode, code, message)
 │   │       └── stockStatus.js          # Shared stock status helper (OUT / LOW / OK)

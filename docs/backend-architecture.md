@@ -26,7 +26,7 @@ server/src/
 │   ├── master-data/       # master.routes / controller / service / repository / schemas
 │   ├── auth/              # auth.routes / controller / service / repository / schemas
 │   ├── health/            # health.routes / controller / service / repository
-│   └── dashboard/         # (#13) stats API
+│   └── dashboard/         # dashboard.routes / controller / service / repository / schemas
 └── utils/
     ├── apiError.js        # ApiError(statusCode, code, message)
     ├── stockStatus.js     # OUT / LOW / OK (tính, không lưu)
@@ -97,8 +97,10 @@ flowchart TD
 | Joi ở tầng router | Dữ liệu sai bị chặn trước khi vào nghiệp vụ; service nhận dữ liệu đã chuẩn hoá. |
 | Stock status tính, không lưu | Tránh lệch giữa cột status và `current_stock`. |
 
-## 7. Thêm một module mới (ví dụ dashboard, #13)
+## 7. Thêm một module mới
 
-1. Tạo `modules/dashboard/dashboard.repository.js` (SQL), `dashboard.service.js` (map + quy tắc), `dashboard.controller.js`, `dashboard.routes.js`, `dashboard.schemas.js` nếu có query params.
-2. Mount trong `routes/index.js`: `apiRouter.use("/dashboard", dashboardRouter);`
-3. Unit test mock `config/db.js`; integration test chạy với PostgreSQL thật (`tests/integration/`).
+Lấy `modules/dashboard/` làm mẫu:
+
+1. Tạo `<feature>.repository.js` (SQL), `<feature>.service.js` (map + quy tắc), `<feature>.controller.js`, `<feature>.routes.js`, `<feature>.schemas.js` nếu có params/query/body.
+2. Mount trong `routes/index.js`, ví dụ `apiRouter.use("/dashboard", dashboardRouter);`
+3. Unit test mock `config/db.js`; integration test dùng `tests/helpers/testDatabase.js` để chạy trên DB `freshbrew_test_*` riêng.
