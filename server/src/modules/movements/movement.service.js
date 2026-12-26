@@ -1,19 +1,13 @@
-// Movement transaction & WAC logic
-import pool from "../../config/db.js";
+// Stock movement rules: quantity delta, stock limits, weighted average cost, restock alerts.
+// SQL lives in movement.repository.js; every write runs in one transaction.
+import withTransaction from "../../config/transaction.js";
 import ApiError from "../../utils/apiError.js";
 import { computeStockStatus } from "../../utils/stockStatus.js";
 import { computeWeightedAverageCost } from "../../utils/weightedAverageCost.js";
+import { findActiveUserId, findDefaultOwnerId } from "../auth/auth.repository.js";
 import { getItemById } from "../items/item.service.js";
+import * as movementRepository from "./movement.repository.js";
 import { MAX_STOCK } from "./movement.schemas.js";
-
-// History keeps movements of soft-deleted items, so inventory_items is joined
-// without the deleted_at filter.
-const FROM_MOVEMENTS = `
-  FROM stock_movements m
-  JOIN inventory_items i ON i.id = m.item_id
-  JOIN units u ON u.id = i.unit_id
-  LEFT JOIN suppliers s ON s.id = m.supplier_id
-  LEFT JOIN users usr ON usr.id = m.created_by`;
 
 export function toMovement(row) {
   return {
@@ -47,43 +41,19 @@ export async function listMovements({
   limit,
   activeItemsOnly = false,
 }) {
-  const conditions = [];
-  const params = [];
-  const addParam = (value) => {
-    params.push(value);
-    return `$${params.length}`;
-  };
+  const { rows, total } = await movementRepository.findMovements({
+    activeItemsOnly,
+    itemId,
+    supplierId,
+    type,
+    from,
+    to,
+    limit,
+    offset: (page - 1) * limit,
+  });
 
-  if (activeItemsOnly) conditions.push("i.deleted_at IS NULL");
-  if (itemId) conditions.push(`m.item_id = ${addParam(itemId)}`);
-  if (supplierId) conditions.push(`m.supplier_id = ${addParam(supplierId)}`);
-  if (type) conditions.push(`m.movement_type = ${addParam(type)}`);
-  // `from`/`to` are whole days, both inclusive; day boundaries follow the DB session time zone.
-  if (from) conditions.push(`m.created_at >= ${addParam(from)}::date`);
-  if (to) conditions.push(`m.created_at < ${addParam(to)}::date + 1`);
-
-  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  const n = params.length;
-
-  const [rowsResult, countResult] = await Promise.all([
-    pool.query(
-      `SELECT m.id, m.item_id, i.name AS item_name, i.sku AS item_sku, u.code AS unit_code,
-              m.movement_type, m.reason, m.quantity_delta, m.stock_before, m.stock_after,
-              m.unit_cost_at_time, m.supplier_id, s.name AS supplier_name, m.note,
-              m.created_by, usr.full_name AS created_by_name, m.created_at
-       ${FROM_MOVEMENTS}
-       ${where}
-       ORDER BY m.created_at DESC, m.id DESC
-       LIMIT $${n + 1} OFFSET $${n + 2}`,
-      [...params, limit, (page - 1) * limit],
-    ),
-    // Same filters without LIMIT/OFFSET, so total does not depend on the requested page.
-    pool.query(`SELECT COUNT(*)::int AS total ${FROM_MOVEMENTS} ${where}`, params),
-  ]);
-
-  const total = countResult.rows[0].total;
   return {
-    data: rowsResult.rows.map(toMovement),
+    data: rows.map(toMovement),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 }
@@ -126,12 +96,9 @@ function computeStockAfter(currentStock, quantityDelta) {
 }
 
 async function lockItem(client, itemId) {
-  const { rows } = await client.query(
-    "SELECT * FROM inventory_items WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
-    [itemId]
-  );
-  if (rows.length === 0) throw new ApiError(404, "NOT_FOUND", "Item not found");
-  return rows[0];
+  const item = await movementRepository.lockItemForUpdate(client, itemId);
+  if (!item) throw new ApiError(404, "NOT_FOUND", "Item not found");
+  return item;
 }
 
 async function resolveSupplierId(client, { movementType, supplierId }, defaultSupplierId) {
@@ -140,31 +107,30 @@ async function resolveSupplierId(client, { movementType, supplierId }, defaultSu
   const candidateId = supplierId ?? defaultSupplierId;
   if (!candidateId) return null;
 
-  const { rows } = await client.query(
-    "SELECT id FROM suppliers WHERE id = $1 AND deleted_at IS NULL FOR SHARE",
-    [candidateId]
-  );
-  if (rows.length > 0) return rows[0].id;
+  const activeId = await movementRepository.findActiveSupplierIdForShare(client, candidateId);
+  if (activeId) return activeId;
   if (supplierId) throw new ApiError(404, "NOT_FOUND", "Supplier not found");
   return null;
 }
 
-async function getDefaultOwnerId(client) {
-  const { rows } = await client.query(
-    `SELECT id
-     FROM users
-     WHERE is_active = TRUE
-     ORDER BY (role = 'OWNER') DESC, created_at ASC
-     LIMIT 1`
-  );
-  if (rows.length === 0) {
-    throw new ApiError(
-      400,
-      "DEFAULT_OWNER_NOT_FOUND",
-      "No active user found to record stock movement"
-    );
+async function resolveCreatedBy(client, userId) {
+  if (!userId) {
+    const ownerId = await findDefaultOwnerId(client);
+    if (!ownerId) {
+      throw new ApiError(
+        400,
+        "DEFAULT_OWNER_NOT_FOUND",
+        "No active user found to record stock movement"
+      );
+    }
+    return ownerId;
   }
-  return rows[0].id;
+
+  const activeId = await findActiveUserId(userId, client);
+  if (!activeId) {
+    throw new ApiError(401, "UNAUTHORIZED", "Invalid or inactive user");
+  }
+  return activeId;
 }
 
 function resolveUnitCosts({ movementType, quantity, unitCost }, item) {
@@ -180,39 +146,6 @@ function resolveUnitCosts({ movementType, quantity, unitCost }, item) {
   return { newUnitCost, unitCostAtTime: unitCost };
 }
 
-async function insertMovement(client, values) {
-  const { rows } = await client.query(
-    `WITH m AS (
-       INSERT INTO stock_movements (
-         item_id, supplier_id, created_by, movement_type, reason, quantity_delta,
-         stock_before, stock_after, unit_cost_at_time, note, created_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp())
-       RETURNING *
-     )
-     SELECT m.*, i.name AS item_name, i.sku AS item_sku, u.code AS unit_code,
-            s.name AS supplier_name, usr.full_name AS created_by_name
-     FROM m
-     JOIN inventory_items i ON i.id = m.item_id
-     JOIN units u ON u.id = i.unit_id
-     JOIN users usr ON usr.id = m.created_by
-     LEFT JOIN suppliers s ON s.id = m.supplier_id`,
-    [
-      values.itemId,
-      values.supplierId,
-      values.createdBy,
-      values.movementType,
-      values.reason,
-      values.quantityDelta,
-      values.stockBefore,
-      values.stockAfter,
-      values.unitCostAtTime,
-      values.note,
-    ]
-  );
-  return toMovement(rows[0]);
-}
-
 export function evaluateRestockAlert(stockAfter, reorderLevel) {
   return {
     stockStatus: computeStockStatus(stockAfter, reorderLevel),
@@ -220,24 +153,8 @@ export function evaluateRestockAlert(stockAfter, reorderLevel) {
   };
 }
 
-async function resolveCreatedBy(client, userId) {
-  if (!userId) return getDefaultOwnerId(client);
-  const { rows } = await client.query(
-    "SELECT id FROM users WHERE id = $1 AND is_active = TRUE",
-    [userId]
-  );
-  if (rows.length === 0) {
-    throw new ApiError(401, "UNAUTHORIZED", "Invalid or inactive user");
-  }
-  return rows[0].id;
-}
-
 export async function createMovement(input, userId) {
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-
+  return withTransaction(async (client) => {
     const lockedItem = await lockItem(client, input.itemId);
     const stockBefore = lockedItem.current_stock;
     const quantityDelta = resolveQuantityDelta(input, stockBefore);
@@ -246,14 +163,13 @@ export async function createMovement(input, userId) {
     const createdBy = await resolveCreatedBy(client, userId);
     const { newUnitCost, unitCostAtTime } = resolveUnitCosts(input, lockedItem);
 
-    await client.query(
-      `UPDATE inventory_items
-       SET current_stock = $2, unit_cost = $3, updated_at = NOW()
-       WHERE id = $1`,
-      [lockedItem.id, stockAfter, newUnitCost]
-    );
+    await movementRepository.updateItemStockAndCost(client, {
+      itemId: lockedItem.id,
+      currentStock: stockAfter,
+      unitCost: newUnitCost,
+    });
 
-    const movement = await insertMovement(client, {
+    const movementRow = await movementRepository.insertMovement(client, {
       itemId: lockedItem.id,
       supplierId,
       createdBy,
@@ -271,12 +187,6 @@ export async function createMovement(input, userId) {
       lockedItem.reorder_level
     );
 
-    await client.query("COMMIT");
-    return { movement, item, stockStatus, alertTriggered };
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  } finally {
-    client.release();
-  }
+    return { movement: toMovement(movementRow), item, stockStatus, alertTriggered };
+  });
 }
