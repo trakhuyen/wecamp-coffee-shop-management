@@ -1,3 +1,3 @@
-import pool from "../../config/db.js";
+import { pingDatabase } from "./health.repository.js";
 
-export const checkDb = () => pool.query("SELECT 1");
+export const checkDb = () => pingDatabase();
