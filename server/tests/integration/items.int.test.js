@@ -1,25 +1,28 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
-import app from '../src/app.js';
-import pool, { query } from '../src/config/db.js';
+import { setupTestApp } from '../helpers/testDatabase.js';
 
 describe('Items CRUD Integration Tests (/api/v1/items)', () => {
   const suffix = crypto.randomBytes(4).toString('hex');
   const createdItemIds = [];
 
-  let userId;
+  let app;
+  let pool;
+  const query = (text, params) => pool.query(text, params);
+
   let categoryId;
   let unitId;
   let supplierId;
 
   beforeAll(async () => {
-    const userRes = await query(
+    ({ app, pool } = await setupTestApp('freshbrew_test_items'));
+
+    await query(
       `INSERT INTO users (full_name, email, role, is_active)
        VALUES ($1, $2, 'OWNER', TRUE)
        RETURNING id`,
       [`Test Owner ${suffix}`, `owner-${suffix}@test.local`]
     );
-    userId = userRes.rows[0].id;
 
     const catRes = await query(
       `INSERT INTO categories (name, description)
@@ -47,16 +50,7 @@ describe('Items CRUD Integration Tests (/api/v1/items)', () => {
   });
 
   afterAll(async () => {
-    if (createdItemIds.length > 0) {
-      await query('DELETE FROM stock_movements WHERE item_id = ANY($1::uuid[])', [createdItemIds]);
-      await query('DELETE FROM inventory_items WHERE id = ANY($1::uuid[])', [createdItemIds]);
-    }
-    if (supplierId) await query('DELETE FROM suppliers WHERE id = $1', [supplierId]);
-    if (unitId) await query('DELETE FROM units WHERE id = $1', [unitId]);
-    if (categoryId) await query('DELETE FROM categories WHERE id = $1', [categoryId]);
-    if (userId) await query('DELETE FROM users WHERE id = $1', [userId]);
-
-    await pool.end();
+    await pool?.end();
   });
 
   test('POST /api/v1/items with initialStock = 10 creates item and INITIAL_STOCK movement', async () => {
