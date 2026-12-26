@@ -37,7 +37,16 @@ export function toMovement(row) {
   };
 }
 
-export async function listMovements({ itemId, supplierId, type, from, to, page, limit }) {
+export async function listMovements({
+  itemId,
+  supplierId,
+  type,
+  from,
+  to,
+  page,
+  limit,
+  activeItemsOnly = false,
+}) {
   const conditions = [];
   const params = [];
   const addParam = (value) => {
@@ -45,6 +54,7 @@ export async function listMovements({ itemId, supplierId, type, from, to, page, 
     return `$${params.length}`;
   };
 
+  if (activeItemsOnly) conditions.push("i.deleted_at IS NULL");
   if (itemId) conditions.push(`m.item_id = ${addParam(itemId)}`);
   if (supplierId) conditions.push(`m.supplier_id = ${addParam(supplierId)}`);
   if (type) conditions.push(`m.movement_type = ${addParam(type)}`);
