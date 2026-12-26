@@ -5,13 +5,14 @@ Dự án FreshBrew sử dụng **JavaScript (ES Modules)** cho cả Backend (`No
 ## 1. Đặt tên file & Tổ chức thư mục
 
 - **Backend Feature Modules (`server/src/modules/<module>/`):**
-  - Mỗi module tách đúng 3 lớp theo mẫu `<singular>.<role>.js`:
-    - `item.routes.js`, `item.controller.js`, `item.service.js`
-    - `movement.routes.js`, `movement.controller.js`, `movement.service.js`
-    - `dashboard.routes.js`, `dashboard.controller.js`, `dashboard.service.js`
-  - Module tra cứu nhẹ (`master-data/`): `master.routes.js` (chỉ tách thêm controller/service nếu mở rộng CRUD phức tạp).
+  - Mỗi module tách 4 lớp theo mẫu `<singular>.<role>.js` (+ `<singular>.schemas.js` cho Joi):
+    - `item.routes.js`, `item.controller.js`, `item.service.js`, `item.repository.js`
+    - `movement.routes.js`, `movement.controller.js`, `movement.service.js`, `movement.repository.js`
+    - `master.routes.js`, `master.controller.js`, `master.service.js`, `master.repository.js`
+  - Router của module được mount tại **một chỗ duy nhất**: `server/src/routes/index.js` (dưới `/api/v1`).
 - **Backend Shared (`server/src/config/`, `middlewares/`, `utils/`):**
-  - Dùng `camelCase.js`: `db.js`, `errorHandler.js`, `validate.js`, `apiError.js`, `stockStatus.js`.
+  - Dùng `camelCase.js`: `db.js`, `env.js`, `transaction.js`, `errorHandler.js`, `validate.js`, `apiError.js`, `stockStatus.js`.
+  - Biến môi trường chỉ đọc qua `config/env.js`, không gọi `process.env` rải rác.
   - **Không** tạo thư mục `src/controllers/`, `src/models/` hay `src/services/` kiểu flat ở ngoài `src/modules/`.
 - **Database (`server/database/`):**
   - Migrations & Seeds đặt số thứ tự tăng dần bằng `snake_case.sql`: `001_init_core_schema.sql`, `001_dev_seed.sql`.
@@ -62,15 +63,20 @@ export const STOCK_STATUSES = Object.freeze({
 | Query Params | `list<Resources>QuerySchema` | `listItemsQuerySchema`, `listMovementsQuerySchema` |
 | URL Params | `<name>ParamsSchema` | `idParamsSchema` (kiểm tra UUID hợp lệ) |
 
-## 5. Trách nhiệm 3 lớp Backend (`routes` -> `controller` -> `service`)
+## 5. Trách nhiệm 4 lớp Backend (`routes` -> `controller` -> `service` -> `repository`)
+
+Chi tiết và sơ đồ: [`docs/backend-architecture.md`](../backend-architecture.md).
 
 1. **`*.routes.js`**: Khai báo HTTP method, đường dẫn và gắn middleware `validate(...)`. Không chứa logic xử lý.
 2. **`*.controller.js`**: Lấy dữ liệu từ `req.params`, `req.query`, `req.body`, gọi hàm của `service`, trả về HTTP status (`200`, `201`) kèm JSON envelope chuẩn `{ success: true, data, meta }`. Express 5 tự chuyển lỗi `async` xuống `errorHandler` nên không cần bọc `try/catch` lặp lại ở mọi controller.
 3. **`*.service.js`**:
-   - Chứa toàn bộ logic nghiệp vụ, kiểm tra ràng buộc và truy vấn SQL parameterized (`$1, $2, ...` — tuyệt đối không nối chuỗi SQL trực tiếp).
-   - Mọi thao tác làm thay đổi tồn kho (`POST /movements`, hoặc `POST /items` khi `initialStock > 0`) bắt buộc bọc trong transaction `BEGIN ... COMMIT` (dùng `const client = await pool.connect()`, `ROLLBACK` trong `catch` và `client.release()` trong `finally`).
-   - Khi cập nhật tồn kho của item đã có, luôn khoá dòng bằng `SELECT ... FROM inventory_items WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`.
+   - Chứa logic nghiệp vụ, kiểm tra ràng buộc, map dòng DB (`snake_case`) sang object API (`camelCase`). **Không viết SQL** ở đây.
+   - Mọi thao tác làm thay đổi tồn kho (`POST /movements`, hoặc `POST /items` khi `initialStock > 0`) bắt buộc bọc trong `withTransaction(async (client) => ...)` (`config/transaction.js` lo `BEGIN`, `COMMIT`, `ROLLBACK`, `release`).
    - Khi vi phạm nghiệp vụ hoặc không tìm thấy bản ghi, `throw new ApiError(statusCode, code, message)`.
+4. **`*.repository.js`**:
+   - Nơi duy nhất chứa SQL, luôn parameterized (`$1, $2, ...` — tuyệt đối không nối chuỗi giá trị vào SQL; tên cột động chỉ lấy từ whitelist).
+   - Trả về dòng DB thô (hoặc `undefined` khi không thấy), không ném `ApiError`.
+   - Hàm chạy trong transaction nhận `client` làm tham số đầu tiên. Khi cập nhật tồn kho, khoá dòng bằng `SELECT ... FOR UPDATE` (`lockItemForUpdate`).
 
 ## 6. Quy tắc Import (ES Modules)
 

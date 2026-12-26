@@ -56,18 +56,24 @@ wecamp-coffee-shop-management/
 │   │   └── seeds/
 │   │       └── 001_dev_seed.sql
 │   ├── src/
-│   │   ├── app.js                      # Express app setup, routes mount, errorHandler
-│   │   ├── server.js                   # Entrypoint (loads dotenv, listens on PORT)
+│   │   ├── app.js                      # Express app setup: cors, json, /api/v1, 404, errorHandler
+│   │   ├── server.js                   # Entrypoint (listens on env.port)
 │   │   ├── config/
-│   │   │   └── db.js                   # pg Pool + NUMERIC(1700) parser
+│   │   │   ├── env.js                  # Reads PORT, DATABASE_URL, JWT_SECRET, JWT_EXPIRES_IN
+│   │   │   ├── db.js                   # pg Pool + NUMERIC(1700) parser
+│   │   │   └── transaction.js          # withTransaction(): BEGIN / COMMIT / ROLLBACK
+│   │   ├── routes/
+│   │   │   └── index.js                # Mounts every module router under /api/v1
 │   │   ├── middlewares/
 │   │   │   ├── errorHandler.js         # Global standardized JSON error handler
 │   │   │   └── validate.js             # Request validation middleware (Joi)
 │   │   ├── modules/
-│   │   │   ├── items/                  # item.routes.js, item.controller.js, item.service.js
-│   │   │   ├── movements/              # movement.routes.js, movement.controller.js, movement.service.js
-│   │   │   ├── dashboard/              # dashboard.routes.js, dashboard.controller.js, dashboard.service.js
-│   │   │   └── master-data/            # master.routes.js (lightweight categories/suppliers/units)
+│   │   │   ├── items/                  # item.routes / controller / service / repository / schemas
+│   │   │   ├── movements/              # movement.routes / controller / service / repository / schemas
+│   │   │   ├── master-data/            # master.routes / controller / service / repository / schemas
+│   │   │   ├── auth/                   # auth.routes / controller / service / repository / schemas
+│   │   │   ├── health/                 # health.routes / controller / service / repository
+│   │   │   └── dashboard/              # dashboard.routes / controller / service / repository / schemas
 │   │   └── utils/
 │   │       ├── apiError.js             # Custom ApiError(statusCode, code, message)
 │   │       └── stockStatus.js          # Shared stock status helper (OUT / LOW / OK)
@@ -82,9 +88,9 @@ wecamp-coffee-shop-management/
 
 ---
 
-## 3. Backend Modular 3-Layer Architecture
+## 3. Backend Modular Layered Architecture
 
-Follow a strict 3-layer separation per feature module:
+Follow a strict layer separation per feature module (details: `docs/backend-architecture.md`):
 
 1. **`*.routes.js`**
    - Define Express Router endpoints and attach `validate(schema)` middleware.
@@ -94,9 +100,11 @@ Follow a strict 3-layer separation per feature module:
    - Call service methods and send standardized JSON responses (`200`, `201`) with `success: true`.
    - Never write SQL or business rules in controllers.
 3. **`*.service.js`**
-   - Encapsulate all business logic, parameterized SQL queries, DB-row-to-camelCase mapping, and explicit PostgreSQL transactions (`client.query('BEGIN') ... COMMIT / ROLLBACK`).
+   - Encapsulate business logic, DB-row-to-camelCase mapping, and transactions via `withTransaction()` (`config/transaction.js`). No SQL here.
    - Throw `ApiError` for domain/validation failures (`400`, `404`, `409`).
-4. **Master Data (`modules/master-data/`)**
+4. **`*.repository.js`**
+   - The only place with SQL: parameterized queries through `config/db.js`, returning raw rows. Functions used inside a transaction take `client` as the first argument.
+5. **Master Data (`modules/master-data/`)**
    - Keep lookup endpoints (`categories`, `suppliers`, `units`) lightweight. Only add create/delete endpoints if needed; prioritize `GET` list endpoints for MVP dropdowns and filters.
 
 ---
