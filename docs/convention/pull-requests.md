@@ -31,7 +31,7 @@ fix(items): exclude soft-deleted items from list and detail queries (#18)
      ```bash
      git push -u origin HEAD
      ```
-  2. Tạo file nháp local từ template (ví dụ cho issue `#4` -> `pr.04.md`):
+  2. Tạo file nháp local từ template (ví dụ cho issue `#4` -> `pr.04.md`). Nếu mở PR trên giao diện web, GitHub tự điền sẵn template [`.github/pull_request_template.md`](../../.github/pull_request_template.md):
      ```bash
      cp docs/convention/pr.xx.md pr.04.md
      ```
@@ -57,7 +57,7 @@ fix(items): exclude soft-deleted items from list and detail queries (#18)
 ## 5. Checklist trước khi mở PR
 
 - [ ] Chỉ chứa các file thay đổi liên quan trực tiếp tới issue đang làm.
-- [ ] Code chạy ổn định ở local, đã pass các test liên quan.
+- [ ] Code chạy ổn định ở local, đã pass các test liên quan; CI trên PR (`Backend tests`, `Frontend build`) xanh.
 - [ ] Không commit `.env`, thông tin nhạy cảm, `node_modules` hay file nháp cá nhân.
 - [ ] Đã cập nhật tài liệu/`README.md`/`.env.example` nếu có thay đổi biến môi trường hoặc cách chạy dự án.
 - [ ] Tiêu đề PR, commit message và nội dung PR hoàn toàn sạch, không có dòng AI attribution.

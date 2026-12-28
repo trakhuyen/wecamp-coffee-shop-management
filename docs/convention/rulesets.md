@@ -24,7 +24,7 @@ Ruleset trên GitHub dùng để bảo vệ nhánh `main` và thực thi [quy ư
 | Dismiss stale pull request approvals when new commits are pushed | **Bật** | Push thêm code sau khi đã được approve thì cần xác nhận lại |
 | Require conversation resolution before merging | **Bật** | Bắt buộc xử lý và `Resolve` hết các comment góp ý trước khi merge |
 | Allowed merge methods | **Squash** | Đồng bộ với quy ước tiêu đề PR |
-| Require status checks to pass | Bật khi có GitHub Actions `ci` | Nếu repo cấu hình workflow chạy lint/test thì thêm check `ci` vào đây |
+| Require status checks to pass | **Bật** sau khi workflow CI chạy lần đầu | Thêm 2 check `Backend tests` và `Frontend build` từ [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | Require branches to be up to date before merging | **Tắt** | Giảm việc 7 thành viên phải bấm update branch liên tục khi sửa các module khác nhau |
 
 ## 3. Lưu ý cho Demo & Chấm điểm Capstone (AC10)
