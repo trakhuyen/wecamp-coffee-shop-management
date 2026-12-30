@@ -4,7 +4,7 @@ import { query } from "../../config/db.js";
 const SUPPLIER_COLUMNS =
   "id, name, contact_person, phone, email, notes, created_at, updated_at";
 
-// API field -> column for PATCH /suppliers/:id.
+// API field -> column for PUT /suppliers/:id.
 const SUPPLIER_FIELD_COLUMNS = Object.freeze({
   name: "name",
   contactPerson: "contact_person",

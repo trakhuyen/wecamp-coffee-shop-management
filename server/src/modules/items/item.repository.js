@@ -26,7 +26,7 @@ const SORT_COLUMNS = Object.freeze({
   updatedAt: "i.updated_at",
 });
 
-// API field -> column for PATCH. Only these columns can be updated directly.
+// API field -> column for PUT /items/:id. Only these columns can be updated directly.
 const UPDATABLE_COLUMNS = Object.freeze({
   sku: "sku",
   name: "name",
