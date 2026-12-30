@@ -60,3 +60,16 @@ Ngoài test API tự động ở Backend, trước khi chốt nhánh `main` cu�
 5. Ghi nhận `Stock In` `20 kg` (`DELIVERY`) -> tồn lên `22 kg`, trạng thái về `OK`.
 6. Tìm kiếm `"beans"` + lọc theo danh mục/trạng thái ở trang Inventory, mở chi tiết để xem đủ lịch sử biến động.
 7. Dữ liệu vẫn giữ nguyên sau khi restart backend server.
+
+## 4. Chạy Test tự động trên GitHub (CI)
+
+Workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) chạy trên mọi PR vào `main` và mỗi lần `main` có commit mới:
+
+| Job | Làm gì | Môi trường |
+| --- | --- | --- |
+| `Backend tests` | `npm ci` rồi `npm test` trong `server/` (toàn bộ unit + integration test) | Service `postgres:16`; `DATABASE_URL` trỏ tới DB `freshbrew` của container. Mỗi file integration tự tạo DB `freshbrew_test_*` riêng |
+| `Frontend build` | `npm ci` rồi `npm run build` trong `client/` | Node 22 |
+
+- PR chỉ nên được approve khi cả 2 check xanh. Nếu đỏ, mở tab **Checks** của PR → job bị lỗi → xem log của bước `npm test` / `npm run build`.
+- CI dùng `JWT_SECRET` riêng chỉ để chạy test, không dùng secret thật nào của repo.
+- Muốn chạy giống CI ở máy mình: bật PostgreSQL local, điền `DATABASE_URL` trong `server/.env`, rồi chạy `npm test` trong `server/`.
