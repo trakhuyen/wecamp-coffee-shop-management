@@ -32,21 +32,26 @@ Phase 1 MVP inventory management backend and frontend built with Node.js, Expres
 │   │       └── 001_dev_seed.sql            # Seed data for demo (Owner, Categories, Suppliers, Items, Logs)
 │   ├── src/
 │   │   ├── config/
-│   │   │   └── db.js                       # PostgreSQL Pool (pg) + parseFloat for NUMERIC
+│   │   │   ├── env.js                      # Environment variables (PORT, DATABASE_URL, JWT_*)
+│   │   │   ├── db.js                       # PostgreSQL Pool (pg) + parseFloat for NUMERIC
+│   │   │   └── transaction.js              # withTransaction() helper
+│   │   ├── routes/
+│   │   │   └── index.js                    # Mounts every module router under /api/v1
 │   │   ├── middlewares/
 │   │   │   ├── validate.js                 # Joi request validation middleware
 │   │   │   └── errorHandler.js             # Centralized error handling and standardized JSON error responses
-│   │   ├── modules/                        # Bounded Contexts
+│   │   ├── modules/                        # Feature modules: routes → controller → service → repository
 │   │   │   ├── health/                     # GET /api/v1/health
 │   │   │   ├── items/                      # CRUD, soft delete, low-stock alerts
 │   │   │   ├── movements/                  # IN, OUT, ADJUST (transaction + FOR UPDATE + WAC)
 │   │   │   ├── dashboard/                  # Summary analytics queries and 7/30-day trend charts
-│   │   │   └── master-data/                # Categories, Suppliers, Units lookup
+│   │   │   ├── master-data/                # Categories, Suppliers, Units lookup
+│   │   │   └── auth/                       # Login + current user (JWT)
 │   │   ├── utils/
 │   │   │   ├── stockStatus.js              # computeStockStatus(currentStock, reorderLevel)
 │   │   │   └── apiError.js                 # Custom Error class (400, 404, 409)
-│   │   ├── app.js                          # Express app setup and /api/v1 routes
-│   │   └── server.js                       # Listen to PORT & test PostgreSQL connections
+│   │   ├── app.js                          # Express app setup: middleware, /api/v1, errorHandler
+│   │   └── server.js                       # Starts the HTTP server on PORT
 │   ├── tests/                              # Jest + Supertest unit & integration tests
 │   ├── .env.example
 │   ├── package.json
@@ -54,6 +59,7 @@ Phase 1 MVP inventory management backend and frontend built with Node.js, Expres
 │
 ├── docs/                                   # Architecture, conventions & ERD
 │   ├── PROJECT_CONTEXT.md                  # Single source of truth for technical specs
+│   ├── backend-architecture.md             # Backend layers, request flow, BE → DB integration
 │   ├── erd-core.dbml                       # DBML schema for the 6 official tables
 │   ├── erd-scalability.dbml                # DBML schema for Phase 2 reference only
 │   └── database-architecture.md

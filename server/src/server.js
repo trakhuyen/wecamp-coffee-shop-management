@@ -1,8 +1,8 @@
-import dotenv from "dotenv/config";
 import app from "./app.js";
+import env, { assertRequiredEnv } from "./config/env.js";
 
-const PORT = process.env.PORT || 5000;
+assertRequiredEnv();
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen(env.port, () => {
+  console.log(`Server running on port ${env.port}`);
 });

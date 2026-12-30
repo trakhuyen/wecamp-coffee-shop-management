@@ -1,15 +1,16 @@
 // Auth business logic: password check and JWT issue/verify
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import pool from "../../config/db.js";
+import env from "../../config/env.js";
 import ApiError from "../../utils/apiError.js";
+import { findUserByEmail, findUserById } from "./auth.repository.js";
 
 // Compared against when the email does not exist, so a wrong email takes as long
 // as a wrong password and response time does not reveal which emails are registered.
 const DUMMY_HASH = bcrypt.hashSync("freshbrew-dummy-password", 10);
 
 function jwtSecret() {
-  const secret = process.env.JWT_SECRET;
+  const secret = env.jwtSecret;
   if (!secret) throw new Error("JWT_SECRET is not set");
   return secret;
 }
@@ -19,13 +20,7 @@ export function toUser(row) {
 }
 
 export async function login({ email, password }) {
-  const { rows } = await pool.query(
-    `SELECT id, full_name, email, role, password_hash, is_active
-       FROM users
-      WHERE lower(email) = lower($1)`,
-    [email],
-  );
-  const user = rows[0];
+  const user = await findUserByEmail(email);
 
   const passwordOk = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
   if (!user || !user.password_hash || !passwordOk) {
@@ -35,7 +30,7 @@ export async function login({ email, password }) {
 
   const token = jwt.sign({ role: user.role }, jwtSecret(), {
     subject: user.id,
-    expiresIn: process.env.JWT_EXPIRES_IN || "8h",
+    expiresIn: env.jwtExpiresIn,
   });
   return { token, user: toUser(user) };
 }
@@ -51,11 +46,8 @@ export function verifyToken(token) {
 }
 
 export async function getCurrentUser(userId) {
-  const { rows } = await pool.query(
-    "SELECT id, full_name, email, role, is_active FROM users WHERE id = $1",
-    [userId],
-  );
+  const user = await findUserById(userId);
   // A token can outlive its account (deleted or disabled after login).
-  if (!rows[0] || !rows[0].is_active) throw new ApiError(401, "UNAUTHORIZED", "Invalid or expired token");
-  return toUser(rows[0]);
+  if (!user || !user.is_active) throw new ApiError(401, "UNAUTHORIZED", "Invalid or expired token");
+  return toUser(user);
 }

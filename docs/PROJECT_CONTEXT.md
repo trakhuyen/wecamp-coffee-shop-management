@@ -9,7 +9,7 @@
 - **Project:** FreshBrew — Coffee Shop Inventory Management (WeCamp Batch 13 Capstone).
 - **Team & Timeline:** 7 members, 2 business weeks (~30h/member).
 - **Execution Priorities:**
-  - **Backend & Database correctness first:** Focus on clean 3-layer architecture, PostgreSQL data integrity, atomic transactions, and reliable REST APIs.
+  - **Backend & Database correctness first:** Focus on a clean layered architecture (routes, controllers, services, repositories), PostgreSQL data integrity, atomic transactions, and reliable REST APIs.
   - **Minimal, functional Frontend:** Keep UI clean, simple, and usable for the live demo flow (Dashboard, Inventory List/CRUD, Item Detail/History, Global History). Do **not** over-engineer animations, complex state managers (no Redux), or pixel-perfect design systems.
   - **Local-only Demo (No Cloud Deployment):** Runs locally via Docker Compose (PostgreSQL 16) + Node.js (`server`) + React (`client`). Must start in < 10 minutes following `README.md`.
 - **Strict MVP Scope (Phase 1 — 6 Core Tables ONLY):**
@@ -56,18 +56,24 @@ wecamp-coffee-shop-management/
 │   │   └── seeds/
 │   │       └── 001_dev_seed.sql
 │   ├── src/
-│   │   ├── app.js                      # Express app setup, routes mount, errorHandler
-│   │   ├── server.js                   # Entrypoint (loads dotenv, listens on PORT)
+│   │   ├── app.js                      # Express app setup: cors, json, /api/v1, 404, errorHandler
+│   │   ├── server.js                   # Entrypoint (listens on env.port)
 │   │   ├── config/
-│   │   │   └── db.js                   # pg Pool + NUMERIC(1700) parser
+│   │   │   ├── env.js                  # Reads env vars; startup fails if DATABASE_URL or JWT_SECRET is missing
+│   │   │   ├── db.js                   # pg Pool + NUMERIC(1700) parser
+│   │   │   └── transaction.js          # withTransaction(): BEGIN / COMMIT / ROLLBACK
+│   │   ├── routes/
+│   │   │   └── index.js                # Mounts every module router under /api/v1
 │   │   ├── middlewares/
 │   │   │   ├── errorHandler.js         # Global standardized JSON error handler
 │   │   │   └── validate.js             # Request validation middleware (Joi)
 │   │   ├── modules/
-│   │   │   ├── items/                  # item.routes.js, item.controller.js, item.service.js
-│   │   │   ├── movements/              # movement.routes.js, movement.controller.js, movement.service.js
-│   │   │   ├── dashboard/              # dashboard.routes.js, dashboard.controller.js, dashboard.service.js
-│   │   │   └── master-data/            # master.routes.js (lightweight categories/suppliers/units)
+│   │   │   ├── items/                  # item.routes / controller / service / repository / schemas
+│   │   │   ├── movements/              # movement.routes / controller / service / repository / schemas
+│   │   │   ├── master-data/            # master.routes / controller / service / repository / schemas
+│   │   │   ├── auth/                   # auth.routes / controller / service / repository / schemas
+│   │   │   ├── health/                 # health.routes / controller / service / repository
+│   │   │   └── dashboard/              # dashboard.routes / controller / service / repository / schemas
 │   │   └── utils/
 │   │       ├── apiError.js             # Custom ApiError(statusCode, code, message)
 │   │       └── stockStatus.js          # Shared stock status helper (OUT / LOW / OK)
@@ -82,9 +88,9 @@ wecamp-coffee-shop-management/
 
 ---
 
-## 3. Backend Modular 3-Layer Architecture
+## 3. Backend Modular Layered Architecture
 
-Follow a strict 3-layer separation per feature module:
+Follow a strict layer separation per feature module (details: `docs/backend-architecture.md`):
 
 1. **`*.routes.js`**
    - Define Express Router endpoints and attach `validate(schema)` middleware.
@@ -94,9 +100,11 @@ Follow a strict 3-layer separation per feature module:
    - Call service methods and send standardized JSON responses (`200`, `201`) with `success: true`.
    - Never write SQL or business rules in controllers.
 3. **`*.service.js`**
-   - Encapsulate all business logic, parameterized SQL queries, DB-row-to-camelCase mapping, and explicit PostgreSQL transactions (`client.query('BEGIN') ... COMMIT / ROLLBACK`).
+   - Encapsulate business logic, DB-row-to-camelCase mapping, and transactions via `withTransaction()` (`config/transaction.js`). No SQL here.
    - Throw `ApiError` for domain/validation failures (`400`, `404`, `409`).
-4. **Master Data (`modules/master-data/`)**
+4. **`*.repository.js`**
+   - The only place with SQL: parameterized queries through `config/db.js`, returning raw rows. Functions that only run inside a transaction take a required `client` as the first argument; functions used both inside and outside one take an optional `db` (default: the pool) as the last argument.
+5. **Master Data (`modules/master-data/`)**
    - Keep lookup endpoints (`categories`, `suppliers`, `units`) lightweight. Only add create/delete endpoints if needed; prioritize `GET` list endpoints for MVP dropdowns and filters.
 
 ---

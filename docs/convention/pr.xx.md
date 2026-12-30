@@ -36,7 +36,7 @@ Closes #xx
 ## Checklist
 
 - [ ] Bám sát phạm vi MVP Phase 1 (6 bảng cốt lõi) và thiết kế trong `docs/PROJECT_CONTEXT.md`.
-- [ ] Tuân thủ kiến trúc 3 lớp (`routes` -> `controller` -> `service`), DB `snake_case`, JSON `camelCase` và chuẩn response envelope `{ success, data/error }`.
+- [ ] Tuân thủ kiến trúc phân tầng (`routes` -> `controller` -> `service` -> `repository`, SQL chỉ nằm trong repository), DB `snake_case`, JSON `camelCase` và chuẩn response envelope `{ success, data/error }`.
 - [ ] Đã tự chạy kiểm tra ở local (kèm unit/integration test hoặc ghi rõ lý do chưa có test tự động).
 - [ ] Đã cập nhật `.env.example` / `README.md` / `docs/` (nếu có thay đổi cấu hình hoặc cách chạy).
 - [ ] Không chứa file `.env`, secret, file nháp hay dòng ghi nhận AI (No AI attribution).
