@@ -9,7 +9,7 @@
 - **Project:** FreshBrew — Coffee Shop Inventory Management (WeCamp Batch 13 Capstone).
 - **Team & Timeline:** 7 members, 2 business weeks (~30h/member).
 - **Execution Priorities:**
-  - **Backend & Database correctness first:** Focus on clean 3-layer architecture, PostgreSQL data integrity, atomic transactions, and reliable REST APIs.
+  - **Backend & Database correctness first:** Focus on a clean layered architecture (routes, controllers, services, repositories), PostgreSQL data integrity, atomic transactions, and reliable REST APIs.
   - **Minimal, functional Frontend:** Keep UI clean, simple, and usable for the live demo flow (Dashboard, Inventory List/CRUD, Item Detail/History, Global History). Do **not** over-engineer animations, complex state managers (no Redux), or pixel-perfect design systems.
   - **Local-only Demo (No Cloud Deployment):** Runs locally via Docker Compose (PostgreSQL 16) + Node.js (`server`) + React (`client`). Must start in < 10 minutes following `README.md`.
 - **Strict MVP Scope (Phase 1 — 6 Core Tables ONLY):**
@@ -59,7 +59,7 @@ wecamp-coffee-shop-management/
 │   │   ├── app.js                      # Express app setup: cors, json, /api/v1, 404, errorHandler
 │   │   ├── server.js                   # Entrypoint (listens on env.port)
 │   │   ├── config/
-│   │   │   ├── env.js                  # Reads PORT, DATABASE_URL, JWT_SECRET, JWT_EXPIRES_IN
+│   │   │   ├── env.js                  # Reads env vars; startup fails if DATABASE_URL or JWT_SECRET is missing
 │   │   │   ├── db.js                   # pg Pool + NUMERIC(1700) parser
 │   │   │   └── transaction.js          # withTransaction(): BEGIN / COMMIT / ROLLBACK
 │   │   ├── routes/
@@ -103,7 +103,7 @@ Follow a strict layer separation per feature module (details: `docs/backend-arch
    - Encapsulate business logic, DB-row-to-camelCase mapping, and transactions via `withTransaction()` (`config/transaction.js`). No SQL here.
    - Throw `ApiError` for domain/validation failures (`400`, `404`, `409`).
 4. **`*.repository.js`**
-   - The only place with SQL: parameterized queries through `config/db.js`, returning raw rows. Functions used inside a transaction take `client` as the first argument.
+   - The only place with SQL: parameterized queries through `config/db.js`, returning raw rows. Functions that only run inside a transaction take a required `client` as the first argument; functions used both inside and outside one take an optional `db` (default: the pool) as the last argument.
 5. **Master Data (`modules/master-data/`)**
    - Keep lookup endpoints (`categories`, `suppliers`, `units`) lightweight. Only add create/delete endpoints if needed; prioritize `GET` list endpoints for MVP dropdowns and filters.
 

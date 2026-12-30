@@ -49,7 +49,7 @@ fix(items): exclude soft-deleted items from list and detail queries (#18)
 - Yêu cầu tối thiểu **1 thành viên khác trong nhóm review và Approve** trước khi merge; không tự merge PR của chính mình khi chưa có approval.
 - Reviewer kiểm tra trọng tâm:
   1. Đúng phạm vi MVP 6 bảng (không sinh thừa code ngoài scope).
-  2. Tuân thủ kiến trúc 3 lớp (`routes` -> `controller` -> `service`), response JSON chuẩn `{ success, data/error }` với keys `camelCase`.
+  2. Tuân thủ kiến trúc phân tầng (`routes` -> `controller` -> `service` -> `repository`, SQL chỉ nằm trong repository), response JSON chuẩn `{ success, data/error }` với keys `camelCase`.
   3. Các thao tác biến động tồn kho có bọc transaction `BEGIN ... COMMIT` + `FOR UPDATE` và xử lý đúng mã lỗi HTTP (`400`, `404`, `409`).
   4. Người review có thể chạy thử theo mục **Cách kiểm tra** trong PR mà không lỗi.
 - Phản hồi và `Resolve` toàn bộ hội thoại góp ý trước khi bấm **Squash and merge**.

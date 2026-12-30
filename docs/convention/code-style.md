@@ -12,7 +12,7 @@ Dự án FreshBrew sử dụng **JavaScript (ES Modules)** cho cả Backend (`No
   - Router của module được mount tại **một chỗ duy nhất**: `server/src/routes/index.js` (dưới `/api/v1`).
 - **Backend Shared (`server/src/config/`, `middlewares/`, `utils/`):**
   - Dùng `camelCase.js`: `db.js`, `env.js`, `transaction.js`, `errorHandler.js`, `validate.js`, `apiError.js`, `stockStatus.js`.
-  - Biến môi trường chỉ đọc qua `config/env.js`, không gọi `process.env` rải rác.
+  - Biến môi trường chỉ đọc qua `config/env.js`, không gọi `process.env` rải rác. Biến bắt buộc (`DATABASE_URL`, `JWT_SECRET`) được `assertRequiredEnv()` kiểm tra khi `server.js` khởi động: thiếu là dừng ngay với thông báo rõ ràng.
   - **Không** tạo thư mục `src/controllers/`, `src/models/` hay `src/services/` kiểu flat ở ngoài `src/modules/`.
 - **Database (`server/database/`):**
   - Migrations & Seeds đặt số thứ tự tăng dần bằng `snake_case.sql`: `001_init_core_schema.sql`, `001_dev_seed.sql`.
@@ -76,7 +76,7 @@ Chi tiết và sơ đồ: [`docs/backend-architecture.md`](../backend-architectu
 4. **`*.repository.js`**:
    - Nơi duy nhất chứa SQL, luôn parameterized (`$1, $2, ...` — tuyệt đối không nối chuỗi giá trị vào SQL; tên cột động chỉ lấy từ whitelist).
    - Trả về dòng DB thô (hoặc `undefined` khi không thấy), không ném `ApiError`.
-   - Hàm chạy trong transaction nhận `client` làm tham số đầu tiên. Khi cập nhật tồn kho, khoá dòng bằng `SELECT ... FOR UPDATE` (`lockItemForUpdate`).
+   - Hàm chỉ chạy trong transaction nhận `client` bắt buộc làm tham số **đầu tiên** (`insertItem(client, item)`, `lockItemForUpdate(client, itemId)`). Hàm dùng được cả trong lẫn ngoài transaction nhận `db` tuỳ chọn làm tham số **cuối**, mặc định là pool (`findItemById(id, db)`, `findActiveUserId(id, db)`). Khi cập nhật tồn kho, khoá dòng bằng `SELECT ... FOR UPDATE` (`lockItemForUpdate`).
 
 ## 6. Quy tắc Import (ES Modules)
 

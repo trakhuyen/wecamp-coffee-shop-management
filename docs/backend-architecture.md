@@ -13,7 +13,7 @@ server/src/
 ├── routes/
 │   └── index.js           # MỘT chỗ duy nhất mount mọi router của module
 ├── config/
-│   ├── env.js             # Đọc biến môi trường (PORT, DATABASE_URL, JWT_SECRET, JWT_EXPIRES_IN)
+│   ├── env.js             # Đọc biến môi trường; báo lỗi khi khởi động nếu thiếu DATABASE_URL hoặc JWT_SECRET
 │   ├── db.js              # pg Pool + parser NUMERIC → number
 │   └── transaction.js     # withTransaction(work): BEGIN / COMMIT / ROLLBACK / release
 ├── middlewares/
@@ -77,7 +77,7 @@ flowchart TD
 
 - **Driver:** `pg` (node-postgres), không dùng ORM. Lý do: schema chỉ 6 bảng, cần kiểm soát chính xác transaction + `FOR UPDATE`, và cả nhóm đọc được SQL thuần.
 - **Kết nối:** `config/db.js` tạo một `Pool` từ `DATABASE_URL`. Truy vấn thường dùng `query(text, params)`; transaction lấy một `client` riêng qua `withTransaction`.
-- **An toàn:** mọi giá trị đi qua tham số `$1, $2...`. Tên cột động (sort, PATCH) chỉ lấy từ whitelist trong repository.
+- **An toàn:** mọi giá trị đi qua tham số `$1, $2...`. Tên cột động (sort, cột được sửa trong `PUT`) chỉ lấy từ whitelist trong repository.
 - **Toàn vẹn dữ liệu ở DB:** `CHECK (stock_after = stock_before + quantity_delta)`, tồn kho không âm, FK `ON DELETE RESTRICT`, soft delete (`deleted_at`), unique SKU một phần (`WHERE deleted_at IS NULL`). Xem `server/database/migrations/001_init_core_schema.sql`.
 
 ## 5. FE → BE
