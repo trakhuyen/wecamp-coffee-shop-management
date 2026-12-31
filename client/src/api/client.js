@@ -6,6 +6,7 @@
 
 export const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
 export const AUTH_TOKEN_KEY = 'freshbrew-auth-token';
+export const UNAUTHORIZED = 'freshbrew:unauthorized';
 // Backend list endpoints accept at most limit=100 (see server item/movement schemas).
 export const MAX_LIST_LIMIT = 100;
 const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api/v1').replace(/\/$/, '');
@@ -68,6 +69,7 @@ export async function http(method, path, { params, body } = {}) {
   const json = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok || json?.success === false) {
     const err = json?.error ?? {};
+    if (err.code === 'UNAUTHORIZED') window.dispatchEvent(new Event(UNAUTHORIZED));
     throw new ApiError(err.message || `Request failed (${res.status})`, res.status, err.code, toFieldErrors(err.details));
   }
   if (json && Object.prototype.hasOwnProperty.call(json, 'data')) return { data: json.data, meta: json.meta ?? {} };

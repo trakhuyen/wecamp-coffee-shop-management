@@ -31,16 +31,25 @@ export default function GreetingCard({ alerts, onRestock }) {
           {count > 0 ? (
             <>
               {/* Opens the Stock in form prefilled with the most urgent item (OUT first). */}
-              <Button variant="light" onClick={() => onRestock(alerts[0])} title={`Stock in ${alerts[0].name}`}>
-                Restock now
-              </Button>
-              <a href="#restock-alerts" className="rounded-lg px-4 py-2 text-sm font-medium text-white hover:bg-white/10">
+              {onRestock && (
+                <Button variant="light" onClick={() => onRestock(alerts[0])} title={`Stock in ${alerts[0].name}`}>
+                  Restock now
+                </Button>
+              )}
+              <a
+                href="#restock-alerts"
+                className={
+                  onRestock
+                    ? 'rounded-lg px-4 py-2 text-sm font-medium text-white hover:bg-white/10'
+                    : 'inline-flex h-10 items-center rounded-lg bg-cream-50 px-4 text-sm font-medium text-brand-800 transition hover:bg-cream-300 hover:shadow-md active:bg-cream-200'
+                }
+              >
                 See alerts
               </a>
             </>
           ) : (
             <>
-              <Link to="/inventory" className="inline-flex h-10 items-center rounded-lg bg-cream-50 px-4 text-sm font-medium text-brand-800 hover:bg-white">
+              <Link to="/inventory" className="inline-flex h-10 items-center rounded-lg bg-cream-50 px-4 text-sm font-medium text-brand-800 transition hover:bg-cream-300 hover:shadow-md active:bg-cream-200">
                 View inventory
               </Link>
               <Link to="/history" className="rounded-lg px-4 py-2 text-sm font-medium text-white hover:bg-white/10">

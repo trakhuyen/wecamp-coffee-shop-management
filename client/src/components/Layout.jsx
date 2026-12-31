@@ -1,15 +1,17 @@
 // App shell (#9): sidebar navigation + page outlet shared by every route.
 // Add a page by adding one entry to NAV and one <Route> in App.jsx.
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { getStoredAuth, logout, subscribeAuth } from '../api/auth';
+import { useEffect } from 'react';
+import { logout } from '../api/auth';
+import useAuth from '../hooks/useAuth';
 import Icon from './Icon';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/inventory', label: 'Inventory', icon: 'box' },
   { to: '/history', label: 'History', icon: 'history' },
-  { to: '/suppliers', label: 'Suppliers', icon: 'truck' },
+  { to: '/suppliers', label: 'Suppliers', icon: 'truck', ownerOnly: true },
+  { to: '/staff', label: 'Staff', icon: 'user', ownerOnly: true },
 ];
 
 const link = ({ isActive }) =>
@@ -19,11 +21,9 @@ const link = ({ isActive }) =>
 
 export default function Layout() {
   const { hash, pathname } = useLocation();
-  const [auth, setAuth] = useState(() => getStoredAuth());
+  const auth = useAuth();
 
-  useEffect(() => subscribeAuth(() => setAuth(getStoredAuth())), []);
-
-  // Support links like "/#restock-alerts" from the bell icon.
+  // Support links to a section of a page, like "/#restock-alerts".
   useEffect(() => {
     if (!hash) return undefined;
     const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
@@ -40,7 +40,7 @@ export default function Layout() {
           <span className="text-lg font-semibold">FreshBrew</span>
         </div>
         <nav className="mt-4 flex gap-1 overflow-x-auto md:flex-col" aria-label="Main">
-          {NAV.map((n) => (
+          {NAV.filter((n) => !n.ownerOnly || auth.isOwner).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={link}>
               <Icon name={n.icon} size={18} />
               <span className="whitespace-nowrap">{n.label}</span>

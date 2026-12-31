@@ -39,7 +39,7 @@ describe("POST /api/v1/auth/login", () => {
     const res = await login({ email: OWNER.email, password: PASSWORD });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.user).toEqual({ id: OWNER.id, fullName: "Shop Owner", email: OWNER.email, role: "OWNER" });
+    expect(res.body.data.user).toEqual({ id: OWNER.id, fullName: "Shop Owner", email: OWNER.email, role: "OWNER", canEditInventory: true });
     expect(JSON.stringify(res.body)).not.toContain(OWNER.password_hash);
 
     const payload = jwt.verify(res.body.data.token, "test-secret");
@@ -106,7 +106,7 @@ describe("GET /api/v1/auth/me", () => {
     returnsUser(OWNER);
     const res = await me(`Bearer ${tokenFor()}`);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ id: OWNER.id, fullName: "Shop Owner", email: OWNER.email, role: "OWNER" });
+    expect(res.body.data).toEqual({ id: OWNER.id, fullName: "Shop Owner", email: OWNER.email, role: "OWNER", canEditInventory: true });
     expect(query.mock.calls[0][1]).toEqual([OWNER.id]);
   });
 

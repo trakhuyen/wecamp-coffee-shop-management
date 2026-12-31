@@ -132,7 +132,7 @@ export async function getItemById(id, db) {
   return mapItemRow(row);
 }
 
-export async function createItem(payload) {
+export async function createItem(payload, userId) {
   const {
     name,
     sku,
@@ -160,8 +160,8 @@ export async function createItem(payload) {
       });
 
       if (initialStock > 0) {
-        const ownerId = await findDefaultOwnerId(client);
-        if (!ownerId) {
+        const createdBy = userId ?? (await findDefaultOwnerId(client));
+        if (!createdBy) {
           throw new ApiError(
             400,
             "DEFAULT_OWNER_NOT_FOUND",
@@ -172,7 +172,7 @@ export async function createItem(payload) {
         await itemRepository.insertInitialStockMovement(client, {
           itemId,
           supplierId: defaultSupplierId,
-          createdBy: ownerId,
+          createdBy,
           quantity: initialStock,
           unitCost,
         });

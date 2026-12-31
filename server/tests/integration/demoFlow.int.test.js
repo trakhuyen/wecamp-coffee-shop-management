@@ -1,6 +1,6 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
-import { setupTestApp } from "../helpers/testDatabase.js";
+import { setupTestApp, signedInAsOwner } from "../helpers/testDatabase.js";
 
 // Steps follow the Primary Demo Flow in docs/convention/testing.md and run in order on one item.
 // Dashboard figures are covered by the dashboard module tests.
@@ -96,7 +96,7 @@ describe("Primary Demo Flow", () => {
     await pool.end();
     jest.resetModules();
     ({ default: pool } = await import("../../src/config/db.js"));
-    ({ default: app } = await import("../../src/app.js"));
+    app = signedInAsOwner((await import("../../src/app.js")).default, pool);
 
     const item = await request(app).get(`/api/v1/items/${itemId}`);
     expect(item.body.data).toMatchObject({ name: "Arabica Beans", currentStock: 22 });

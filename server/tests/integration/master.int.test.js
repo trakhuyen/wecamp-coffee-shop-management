@@ -1,13 +1,9 @@
 import "dotenv/config";
-import fs from "node:fs/promises";
 import pg from "pg";
 import request from "supertest";
+import { runMigrations, signedInAsOwner } from "../helpers/testDatabase.js";
 
 const TEST_DB_NAME = "freshbrew_test_master";
-const MIGRATION_URL = new URL(
-  "../../database/migrations/001_init_core_schema.sql",
-  import.meta.url
-);
 
 function databaseUrl(name) {
   const baseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
@@ -38,13 +34,13 @@ beforeAll(async () => {
 
   process.env.DATABASE_URL = databaseUrl(TEST_DB_NAME);
   ({ default: pool } = await import("../../src/config/db.js"));
-  ({ default: app } = await import("../../src/app.js"));
+  app = signedInAsOwner((await import("../../src/app.js")).default, pool);
 
   const { rows } = await pool.query("SELECT current_database() AS name");
   if (rows[0].name !== TEST_DB_NAME) throw new Error(`Refusing to reset ${rows[0].name}`);
 
   await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
-  await pool.query(await fs.readFile(MIGRATION_URL, "utf8"));
+  await runMigrations(pool);
 });
 
 beforeEach(async () => {

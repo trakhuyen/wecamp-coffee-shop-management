@@ -1,5 +1,6 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
+import ownerAuthMock from "../helpers/ownerAuthMock.js";
 
 // The DB is mocked so these run without PostgreSQL; SQL against a real schema
 // belongs in tests/integration once 001_init_core_schema.sql is filled in.
@@ -9,6 +10,7 @@ jest.unstable_mockModule("../../src/config/db.js", () => ({
   query,
 }));
 
+jest.unstable_mockModule("../../src/middlewares/requireAuth.js", ownerAuthMock);
 const { default: app } = await import("../../src/app.js");
 const { listItemsQuerySchema } = await import("../../src/modules/items/item.schemas.js");
 

@@ -6,7 +6,7 @@ const VARIANTS = {
   ghost: 'text-ink-900 hover:bg-cream-200/60 focus-visible:outline-brand-700',
   link: 'text-brand-700 hover:underline focus-visible:outline-brand-700',
   danger: 'bg-out-bg text-out-fg hover:bg-brand-100 focus-visible:outline-out-fg',
-  light: 'bg-cream-50 text-brand-800 hover:bg-white focus-visible:outline-white',
+  light: 'bg-cream-50 text-brand-800 hover:bg-cream-300 hover:shadow-md active:bg-cream-200 focus-visible:outline-white',
 };
 const SIZES = {
   sm: 'h-8 px-3 text-xs',
@@ -18,7 +18,7 @@ export default function Button({ variant = 'primary', size = 'md', icon, loading
     <button
       type="button"
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap cursor-pointer transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {loading ? (

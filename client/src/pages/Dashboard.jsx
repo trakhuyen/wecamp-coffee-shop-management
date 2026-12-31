@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { getDashboardSummary, getUsageStats } from '../api/dashboard';
 import useAsync from '../hooks/useAsync';
+import useAuth from '../hooks/useAuth';
 import PageHeader, { PageBody, STOCK_CHANGED } from '../components/PageHeader';
 import { Card, ErrorState, Spinner } from '../components/States';
 import { useToast } from '../components/Toast';
@@ -19,11 +20,14 @@ const SHOW_MOST_USED = true;
 export default function Dashboard() {
   const [days, setDays] = useState(7);
   const toast = useToast();
+  const { canEditInventory } = useAuth();
 
   // Loads fresh numbers every time the page is opened (useAsync runs on mount).
   const summary = useAsync(() => getDashboardSummary(), []);
   const usage = useAsync(() => (SHOW_MOST_USED ? getUsageStats(days) : Promise.resolve(null)), [days]);
   const actions = useItemActions();
+  // Staff without edit permission see the alerts but not the buttons that change stock.
+  const stockIn = canEditInventory ? (it) => actions.openStock(it, 'IN') : undefined;
 
   const { reload: reloadSummary } = summary;
   const { reload: reloadUsage } = usage;
@@ -58,10 +62,10 @@ export default function Dashboard() {
           </Card>
         ) : (
           <>
-            <GreetingCard alerts={s.lowStockItems} onRestock={(it) => actions.openStock(it, 'IN')} />
+            <GreetingCard alerts={s.lowStockItems} onRestock={stockIn} />
             <SummaryCards summary={s} />
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <RestockAlerts items={s.lowStockItems} onStockIn={(it) => actions.openStock(it, 'IN')} />
+              <RestockAlerts items={s.lowStockItems} onStockIn={stockIn} />
               <RecentActivity movements={s.recentActivity.slice(0, 10)} />
             </div>
             {SHOW_MOST_USED && (

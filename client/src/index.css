@@ -40,3 +40,91 @@
     @apply bg-cream-100 font-sans text-ink-900 antialiased;
   }
 }
+
+/* Log in / Sign up: frosted glass over the coffee-branch background. */
+.auth-background {
+  background: linear-gradient(rgb(42 14 17 / 0.42), rgb(42 14 17 / 0.42)), url("/images/auth-background.webp") center / cover fixed var(--color-brand-700);
+}
+
+.auth-glass {
+  /* The shared form components read these tokens, so they turn light on the dark glass. */
+  --color-ink-900: #fdfaf5;
+  --color-ink-700: #f0e4da;
+  --color-ink-500: #dccbc4;
+  --color-out-fg: #ffc2bb;
+  --color-out-bg: rgb(163 38 42 / 0.35);
+
+  color: var(--color-ink-900);
+  background: rgb(48 15 19 / 0.66);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  box-shadow: 0 24px 60px rgb(20 5 7 / 0.45);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+
+.auth-panel {
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  transition: background-color 0.25s, border-color 0.25s, transform 0.25s;
+}
+.auth-panel:hover {
+  background: rgb(255 255 255 / 0.15);
+  border-color: rgb(255 255 255 / 0.36);
+}
+
+.auth-glass input {
+  color: var(--color-ink-900);
+  background: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.3);
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.auth-glass input::placeholder {
+  color: rgb(253 250 245 / 0.62);
+}
+.auth-glass input:hover {
+  background: rgb(255 255 255 / 0.16);
+  border-color: rgb(255 255 255 / 0.55);
+}
+.auth-glass input:focus {
+  background: rgb(255 255 255 / 0.18);
+  border-color: var(--color-cream-50);
+  box-shadow: 0 0 0 3px rgb(253 250 245 / 0.25);
+}
+.auth-glass input[aria-invalid="true"] {
+  border-color: var(--color-out-fg);
+}
+/* Chrome paints saved logins on a solid light box; this keeps the glass visible. */
+.auth-glass input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-ink-900);
+  caret-color: var(--color-ink-900);
+  transition: background-color 99999s;
+}
+
+.auth-glass .auth-submit:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgb(20 5 7 / 0.45);
+}
+.auth-glass .auth-submit:not(:disabled):active {
+  transform: none;
+}
+.auth-glass .auth-link {
+  color: var(--color-ink-900);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.auth-glass .auth-link:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-glass .auth-submit:not(:disabled):hover {
+    transform: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .auth-glass {
+    background: #300f13;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

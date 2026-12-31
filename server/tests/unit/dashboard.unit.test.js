@@ -1,5 +1,6 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
+import ownerAuthMock from "../helpers/ownerAuthMock.js";
 
 // The DB is mocked so these run without PostgreSQL.
 const query = jest.fn();
@@ -8,6 +9,7 @@ jest.unstable_mockModule("../../src/config/db.js", () => ({
   query,
 }));
 
+jest.unstable_mockModule("../../src/middlewares/requireAuth.js", ownerAuthMock);
 const { default: app } = await import("../../src/app.js");
 const { usageStatsQuerySchema } = await import("../../src/modules/dashboard/dashboard.schemas.js");
 

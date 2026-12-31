@@ -95,7 +95,7 @@ beforeEach(() => {
   process.env.JWT_SECRET = "test-secret";
 });
 
-describe("POST /api/v1/movements optional auth attribution", () => {
+describe("POST /api/v1/movements attribution", () => {
   const payload = {
     itemId: ITEM_ID,
     movementType: "OUT",
@@ -105,6 +105,9 @@ describe("POST /api/v1/movements optional auth attribution", () => {
 
   it("uses req.user.id as created_by when a valid Bearer token is provided", async () => {
     mockCreateMovementDb({ resolvedUserId: STAFF_ID, createdByName: "FreshBrew Staff" });
+    query.mockResolvedValue({
+      rows: [{ id: STAFF_ID, full_name: "FreshBrew Staff", email: "staff@freshbrew.local", role: "STAFF", is_active: true, can_edit_inventory: true }],
+    });
     const token = jwt.sign({ role: "STAFF" }, "test-secret", { subject: STAFF_ID, expiresIn: "1h" });
 
     const res = await request(app)
@@ -118,14 +121,12 @@ describe("POST /api/v1/movements optional auth attribution", () => {
     expect(res.body.data.movement.createdByName).toBe("FreshBrew Staff");
   });
 
-  it("falls back to default OWNER when no Authorization header is sent", async () => {
-    mockCreateMovementDb();
-
+  it("rejects a request without an Authorization header with 401 UNAUTHORIZED", async () => {
     const res = await request(app).post("/api/v1/movements").send(payload);
 
-    expect(res.status).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.movement.createdBy).toBe(OWNER_ID);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("UNAUTHORIZED");
+    expect(connect).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid Bearer token with 401 UNAUTHORIZED", async () => {

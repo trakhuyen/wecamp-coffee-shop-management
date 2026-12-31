@@ -1,5 +1,6 @@
 import { Router } from "express";
 import validate from "../../middlewares/validate.js";
+import { requireInventoryEdit, requireOwner } from "../../middlewares/requireAuth.js";
 import {
   createSupplier,
   deleteCategory,
@@ -18,15 +19,17 @@ import {
 const router = Router();
 
 router.get("/categories", listCategories);
-router.delete("/categories/:id", validate({ params: idParamsSchema }), deleteCategory);
+router.delete("/categories/:id", requireInventoryEdit, validate({ params: idParamsSchema }), deleteCategory);
 router.get("/units", listUnits);
+// Staff need the list to pick a supplier when receiving stock; only the owner changes it.
 router.get("/suppliers", listSuppliers);
-router.post("/suppliers", validate({ body: createSupplierBodySchema }), createSupplier);
+router.post("/suppliers", requireOwner, validate({ body: createSupplierBodySchema }), createSupplier);
 router.put(
   "/suppliers/:id",
+  requireOwner,
   validate({ params: idParamsSchema, body: updateSupplierBodySchema }),
   updateSupplier
 );
-router.delete("/suppliers/:id", validate({ params: idParamsSchema }), deleteSupplier);
+router.delete("/suppliers/:id", requireOwner, validate({ params: idParamsSchema }), deleteSupplier);
 
 export default router;

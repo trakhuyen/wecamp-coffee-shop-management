@@ -1,14 +1,10 @@
 import "dotenv/config";
-import fs from "node:fs/promises";
 import { jest } from "@jest/globals";
 import pg from "pg";
 import request from "supertest";
+import { runMigrations, signedInAsOwner, tokenFor } from "../helpers/testDatabase.js";
 
 const TEST_DB_NAME = "freshbrew_test_movements";
-const MIGRATION_URL = new URL(
-  "../../database/migrations/001_init_core_schema.sql",
-  import.meta.url
-);
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
 function databaseUrl(name) {
@@ -120,13 +116,13 @@ beforeAll(async () => {
 
   process.env.DATABASE_URL = databaseUrl(TEST_DB_NAME);
   ({ default: pool } = await import("../../src/config/db.js"));
-  ({ default: app } = await import("../../src/app.js"));
+  app = signedInAsOwner((await import("../../src/app.js")).default, pool);
 
   const { rows } = await pool.query("SELECT current_database() AS name");
   if (rows[0].name !== TEST_DB_NAME) throw new Error(`Refusing to reset ${rows[0].name}`);
 
   await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
-  await pool.query(await fs.readFile(MIGRATION_URL, "utf8"));
+  await runMigrations(pool);
 });
 
 beforeEach(async () => {
@@ -367,10 +363,12 @@ describe("POST /api/v1/movements errors", () => {
     await expectRejected(itemId, () => stockOut(itemId), 404, "NOT_FOUND");
   });
 
-  it("returns 400 DEFAULT_OWNER_NOT_FOUND when there is no active user", async () => {
+  it("returns 401 when the signed-in account was locked after login", async () => {
     const itemId = await insertItem();
+    const token = tokenFor({ id: ownerId, role: "OWNER" });
     await pool.query("UPDATE users SET is_active = FALSE");
-    await expectRejected(itemId, () => stockOut(itemId), 400, "DEFAULT_OWNER_NOT_FOUND");
+    const send = () => stockOut(itemId).set("Authorization", `Bearer ${token}`);
+    await expectRejected(itemId, send, 401, "UNAUTHORIZED");
   });
 
   it("rolls back the stock update when saving the movement fails", async () => {

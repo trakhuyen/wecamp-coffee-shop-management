@@ -2,6 +2,7 @@ import { Router } from 'express';
 import Joi from 'joi';
 import ApiError from '../../utils/apiError.js';
 import validateRequest from '../../middlewares/validate.js';
+import { requireInventoryEdit } from '../../middlewares/requireAuth.js';
 import { listAlertsQuerySchema, listItemsQuerySchema } from './item.schemas.js';
 import {
   createItem,
@@ -67,8 +68,8 @@ function validate(schema, target = 'body') {
 router.get('/', validateRequest({ query: listItemsQuerySchema }), getItems);
 router.get('/alerts', validateRequest({ query: listAlertsQuerySchema }), getItemAlerts);
 router.get('/:id', validate(idParamSchema, 'params'), getItem);
-router.post('/', validate(createItemSchema, 'body'), createItem);
-router.put('/:id', validate(idParamSchema, 'params'), validate(updateItemSchema, 'body'), updateItem);
-router.delete('/:id', validate(idParamSchema, 'params'), deleteItem);
+router.post('/', requireInventoryEdit, validate(createItemSchema, 'body'), createItem);
+router.put('/:id', requireInventoryEdit, validate(idParamSchema, 'params'), validate(updateItemSchema, 'body'), updateItem);
+router.delete('/:id', requireInventoryEdit, validate(idParamSchema, 'params'), deleteItem);
 
 export default router;

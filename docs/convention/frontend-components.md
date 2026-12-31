@@ -53,7 +53,7 @@ export default function Reports() {
 | `useToast` | `./components/Toast` | Thông báo thành công / lỗi | `toast.success(msg)`, `toast.error(msg)` |
 | `Icon` | `./components/Icon` | Icon nét mảnh | `name`, `size` |
 
-Icon có sẵn: `dashboard`, `box`, `swap`, `history`, `truck`, `search`, `bell`, `alert`, `cup`, `pencil`, `archive`, `trash`, `plus`, `arrowUp`, `arrowDown`, `adjust`, `calendar`, `chevronDown`, `chevronLeft`, `close`, `user`, `check`, `sort`.
+Icon có sẵn: `dashboard`, `box`, `swap`, `history`, `truck`, `search`, `bell`, `alert`, `cup`, `pencil`, `archive`, `trash`, `plus`, `arrowUp`, `arrowDown`, `adjust`, `calendar`, `chevronDown`, `chevronLeft`, `close`, `user`, `check`, `sort`, `more`.
 
 ## 3. Gọi API
 
@@ -61,7 +61,7 @@ Icon có sẵn: `dashboard`, `box`, `swap`, `history`, `truck`, `search`, `bell`
 - `api/client.js` tự bóc envelope `{ success, data, meta }` và ném `ApiError` (`message`, `status`, `code`) khi lỗi.
 - `VITE_USE_MOCK=true` (mặc định) dùng dữ liệu giả trong `api/mock/db.js`; đặt `false` trong `client/.env` để gọi API thật tại `VITE_API_URL`.
 - Hook có sẵn: `useAsync(loader, deps)` trả `{ data, loading, error, reload }`; `useDebounce(value, ms)` cho ô tìm kiếm.
-- Sau khi thay đổi tồn kho, gọi `notifyStockChanged()` (từ `PageHeader`) để Dashboard và chuông cảnh báo tự cập nhật.
+- Sau khi thay đổi tồn kho, gọi `notifyStockChanged()` (từ `PageHeader`) để Dashboard và chuông thông báo tự cập nhật.
 
 ## 4. Màu & quy ước giao diện
 
