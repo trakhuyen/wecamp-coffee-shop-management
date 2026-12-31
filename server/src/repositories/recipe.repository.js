@@ -84,13 +84,18 @@ export async function updateRecipeFields(client, id, changes) {
   return rowCount > 0;
 }
 
-/** Replaces every line of the recipe. */
+/**
+ * Replaces every line of the recipe. Lines are inserted in item id order: each insert locks
+ * its ingredient row (foreign key check), and prepare locks ingredients in the same order,
+ * so an edit and a prepare sharing ingredients cannot deadlock.
+ */
 export async function replaceRecipeLines(client, recipeId, lines) {
   await client.query("DELETE FROM recipe_lines WHERE recipe_id = $1", [recipeId]);
   await client.query(
     `INSERT INTO recipe_lines (recipe_id, item_id, quantity)
      SELECT $1, line.item_id, line.quantity
-     FROM UNNEST($2::uuid[], $3::numeric[]) AS line (item_id, quantity)`,
+     FROM UNNEST($2::uuid[], $3::numeric[]) AS line (item_id, quantity)
+     ORDER BY line.item_id`,
     [recipeId, lines.map((l) => l.itemId), lines.map((l) => l.quantity)]
   );
 }

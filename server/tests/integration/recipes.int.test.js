@@ -129,6 +129,25 @@ describe("Recipes API", () => {
     expect(await stockOf(milkId)).toBe(0);
   });
 
+  it("does not deadlock when a recipe is edited while another one sharing ingredients is prepared", async () => {
+    const [low, high] = [await createItem("Race Sugar", "kg", 1000, 0, 1000), await createItem("Race Ice", "kg", 1000, 0, 1000)].sort();
+    const create = (name) =>
+      request(app).post("/api/v1/recipes").send({ name, lines: [{ itemId: low, quantity: 0.001 }, { itemId: high, quantity: 0.001 }] });
+    const prepared = (await create("Race Prepared")).body.data.id;
+    const edited = (await create("Race Edited")).body.data.id;
+
+    for (let round = 0; round < 10; round += 1) {
+      // Opposite order to prepare, which locks the lowest id first.
+      const results = await Promise.all([
+        request(app).post(`/api/v1/recipes/${prepared}/prepare`).send({ servings: 1 }),
+        request(app).put(`/api/v1/recipes/${edited}`).send({ lines: [{ itemId: high, quantity: 0.002 }, { itemId: low, quantity: 0.002 }] }),
+      ]);
+      expect(results.map((r) => r.status)).toEqual([201, 200]);
+    }
+
+    for (const id of [prepared, edited]) expect((await request(app).delete(`/api/v1/recipes/${id}`)).status).toBe(200);
+  });
+
   it("updates lines and reports 0 servings when stock runs out", async () => {
     const res = await request(app)
       .put(`/api/v1/recipes/${latteId}`)
