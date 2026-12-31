@@ -5,6 +5,7 @@ import Inventory from './pages/Inventory';
 import ItemDetail from './pages/ItemDetail';
 import History from './pages/History';
 import Suppliers from './pages/Suppliers';
+import Recipes from './pages/Recipes';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
 
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="inventory/:id" element={<ItemDetail />} />
         <Route path="history" element={<History />} />
         <Route path="suppliers" element={<Suppliers />} />
+        <Route path="recipes" element={<Recipes />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
