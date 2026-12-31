@@ -6,7 +6,8 @@ export const MAX_RECIPE_LINES = 30;
 export const MAX_SERVINGS = 1000;
 
 const recipeLine = Joi.object({
-  itemId: Joi.string().guid().required(),
+  // Lowercase so the id matches what Postgres returns when we check the ingredient exists.
+  itemId: Joi.string().guid().lowercase().required(),
   quantity: Joi.number().strict().greater(0).precision(3).max(MAX_STOCK).required(),
 });
 

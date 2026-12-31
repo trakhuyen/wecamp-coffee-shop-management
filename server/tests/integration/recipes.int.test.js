@@ -84,6 +84,15 @@ describe("Recipes API", () => {
     expect(repeated.body.error.code).toBe("VALIDATION_ERROR");
   });
 
+  it("accepts an ingredient id written in upper case", async () => {
+    const res = await request(app)
+      .post("/api/v1/recipes")
+      .send({ name: "Upper Case", lines: [{ itemId: cupId.toUpperCase(), quantity: 1 }] });
+    expect(res.status).toBe(201);
+    expect(res.body.data.lines[0].itemId).toBe(cupId);
+    expect((await request(app).delete(`/api/v1/recipes/${res.body.data.id}`)).status).toBe(200);
+  });
+
   it("prepares servings: one OUT movement per ingredient and a LOW alert", async () => {
     const before = await movementCount();
     const res = await request(app).post(`/api/v1/recipes/${latteId}/prepare`).send({ servings: 8, note: "Morning rush" });
