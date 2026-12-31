@@ -18,8 +18,18 @@ Guidelines: landscape (about 4:3), at least 800 px wide, compressed to under 200
 
 ## Sources
 
-Only use photos whose licence allows free use without attribution requirements we cannot meet (Unsplash License, Pexels License, Pixabay Content License, or CC0). Fill in one row per file:
+All photos are from Unsplash under the [Unsplash License](https://unsplash.com/license): free to use and modify, attribution appreciated but not required. Cropped to 1200×800 and compressed. Licences checked on 2026-12-31.
 
 | File | Photographer | Source URL | Licence |
 | --- | --- | --- | --- |
-| | | | |
+| `vietnamese-iced-milk-coffee.jpg` | Aneta Voborilova | https://unsplash.com/photos/AM5WbYLL3E4 | Unsplash License |
+| `caffe-latte.jpg` | nameless 3791 | https://unsplash.com/photos/5nYLHK68TLM | Unsplash License |
+| `oat-milk-latte.jpg` | Jakub Żerdzicki | https://unsplash.com/photos/4qb7eZLCtK8 | Unsplash License |
+| `caramel-macchiato.jpg` | Kari Shea | https://unsplash.com/photos/1e5V69AQjgA | Unsplash License |
+| `mocha.jpg` | Emily Richards | https://unsplash.com/photos/QD4g6u1-cS4 | Unsplash License |
+| `iced-matcha-latte.jpg` | Ryunosuke Kikuno | https://unsplash.com/photos/5PQu9GyWmTc | Unsplash License |
+| `earl-grey-milk-tea.jpg` | Ravi Sharma | https://unsplash.com/photos/eGOzYwDWAxY | Unsplash License |
+| `peach-tea.jpg` | Long Phan | https://unsplash.com/photos/JVIOWuTFx28 | Unsplash License |
+| `salted-cream-coffee.jpg` | Tsuyoshi Kozu | https://unsplash.com/photos/ata-E2lPtkE | Unsplash License |
+
+Credit line: Photos by Aneta Voborilova, nameless 3791, Jakub Żerdzicki, Kari Shea, Emily Richards, Ryunosuke Kikuno, Ravi Sharma, Long Phan and Tsuyoshi Kozu on Unsplash.
