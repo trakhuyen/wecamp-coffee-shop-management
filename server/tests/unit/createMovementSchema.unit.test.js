@@ -2,7 +2,7 @@ import {
   MAX_STOCK,
   MAX_UNIT_COST,
   createMovementBodySchema,
-} from "../../src/modules/movements/movement.schemas.js";
+} from "../../src/validations/movement.validation.js";
 
 const ITEM_ID = "8b1c9d1e-1111-4a2b-9c3d-000000000001";
 const SUPPLIER_ID = "8b1c9d1e-4444-4a2b-9c3d-000000000004";

@@ -10,7 +10,7 @@ jest.unstable_mockModule("../../src/config/db.js", () => ({
 }));
 
 const { default: app } = await import("../../src/app.js");
-const { listItemsQuerySchema } = await import("../../src/modules/items/item.schemas.js");
+const { listItemsQuerySchema } = await import("../../src/validations/item.validation.js");
 
 const ROW = {
   id: "8b1c9d1e-1111-4a2b-9c3d-000000000001",

@@ -36,17 +36,15 @@ Phase 1 MVP inventory management backend and frontend built with Node.js, Expres
 │   │   │   ├── db.js                       # PostgreSQL Pool (pg) + parseFloat for NUMERIC
 │   │   │   └── transaction.js              # withTransaction() helper
 │   │   ├── routes/
-│   │   │   └── index.js                    # Mounts every module router under /api/v1
+│   │   │   ├── index.js                    # Mounts every router under /api/v1
+│   │   │   └── <feature>.routes.js         # health, item, movement, dashboard, master, auth
+│   │   ├── controllers/                    # <feature>.controller.js: read request, call service, send JSON
+│   │   ├── services/                       # <feature>.service.js: business rules, transactions
+│   │   ├── repositories/                   # <feature>.repository.js: the only place with SQL
+│   │   ├── validations/                    # <feature>.validation.js: Joi schemas
 │   │   ├── middlewares/
 │   │   │   ├── validate.js                 # Joi request validation middleware
 │   │   │   └── errorHandler.js             # Centralized error handling and standardized JSON error responses
-│   │   ├── modules/                        # Feature modules: routes → controller → service → repository
-│   │   │   ├── health/                     # GET /api/v1/health
-│   │   │   ├── items/                      # CRUD, soft delete, low-stock alerts
-│   │   │   ├── movements/                  # IN, OUT, ADJUST (transaction + FOR UPDATE + WAC)
-│   │   │   ├── dashboard/                  # Summary analytics queries and 7/30-day trend charts
-│   │   │   ├── master-data/                # Categories, Suppliers, Units lookup
-│   │   │   └── auth/                       # Login + current user (JWT)
 │   │   ├── utils/
 │   │   │   ├── stockStatus.js              # computeStockStatus(currentStock, reorderLevel)
 │   │   │   └── apiError.js                 # Custom Error class (400, 404, 409)
