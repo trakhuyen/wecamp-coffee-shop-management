@@ -59,10 +59,10 @@ Phase 1 MVP inventory management backend and frontend built with Node.js, Expres
 │
 ├── docs/                                   # Architecture, conventions & ERD
 │   ├── PROJECT_CONTEXT.md                  # Single source of truth for technical specs
-│   ├── backend-architecture.md             # Backend layers, request flow, BE → DB integration
-│   ├── erd-core.dbml                       # DBML schema for the 6 official tables
-│   ├── erd-scalability.dbml                # DBML schema for Phase 2 reference only
-│   └── database-architecture.md
+│   ├── README.md                           # Index of the docs folder
+│   ├── architecture/                       # Backend + DB architecture, ERD (DBML) for Phase 1 and Phase 2
+│   ├── convention/                         # Branching, commits, PRs, code style, testing
+│   └── diagrams/                           # Activity diagrams for the presentation
 │
 ├── docker-compose.yml                      # Local PostgreSQL 16 with auto-init migrations & seed
 ├── .gitignore

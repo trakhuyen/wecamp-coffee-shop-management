@@ -65,7 +65,7 @@ export const STOCK_STATUSES = Object.freeze({
 
 ## 5. Trách nhiệm 4 lớp Backend (`routes` -> `controller` -> `service` -> `repository`)
 
-Chi tiết và sơ đồ: [`docs/backend-architecture.md`](../backend-architecture.md).
+Chi tiết và sơ đồ: [`docs/architecture/backend-architecture.md`](../architecture/backend-architecture.md).
 
 1. **`*.routes.js`**: Khai báo HTTP method, đường dẫn và gắn middleware `validate(...)`. Không chứa logic xử lý.
 2. **`*.controller.js`**: Lấy dữ liệu từ `req.params`, `req.query`, `req.body`, gọi hàm của `service`, trả về HTTP status (`200`, `201`) kèm JSON envelope chuẩn `{ success: true, data, meta }`. Express 5 tự chuyển lỗi `async` xuống `errorHandler` nên không cần bọc `try/catch` lặp lại ở mọi controller.

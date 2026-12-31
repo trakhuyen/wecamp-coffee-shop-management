@@ -45,9 +45,9 @@ wecamp-coffee-shop-management/
 ├── docs/
 │   ├── PROJECT_CONTEXT.md              # This file (single source of truth)
 │   ├── convention/                     # Project conventions (branching, commits, code-style, issues, PRs, testing, pr.xx.md)
-│   ├── database-architecture.md        # DB design notes
-│   ├── erd-core.dbml                   # Phase 1: 6 core tables
-│   └── erd-scalability.dbml            # Phase 2 reference only (DO NOT implement)
+│   ├── README.md                       # Index of the docs folder
+│   ├── architecture/                   # backend-architecture.md, database-architecture.md, erd-core.dbml (Phase 1), erd-scalability.dbml (Phase 2 reference only, DO NOT implement)
+│   └── diagrams/                       # Activity diagrams (Markdown + PNG)
 ├── server/                             # Node.js + Express 5 (ESM)
 │   ├── .env.example                    # PORT=5000, DATABASE_URL=...
 │   ├── database/
@@ -90,7 +90,7 @@ wecamp-coffee-shop-management/
 
 ## 3. Backend Modular Layered Architecture
 
-Follow a strict layer separation per feature module (details: `docs/backend-architecture.md`):
+Follow a strict layer separation per feature module (details: `docs/architecture/backend-architecture.md`):
 
 1. **`*.routes.js`**
    - Define Express Router endpoints and attach `validate(schema)` middleware.
@@ -126,7 +126,7 @@ Follow a strict layer separation per feature module (details: `docs/backend-arch
     Ensures PostgreSQL `NUMERIC` values serialize as JS `number` (not `string`) while preserving `null`.
 - **Timestamps:** `TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
 
-### The 6 Core Tables (Official Schema — see `docs/erd-core.dbml`)
+### The 6 Core Tables (Official Schema — see `docs/architecture/erd-core.dbml`)
 > **Domain boundary:** `inventory_items` represents **raw ingredients & supplies only** (no prep-recipes, sub-recipes, or finished drink products in Phase 1). Do **not** add any physical `restock_status` / `stock_status` column to avoid stale state.
 
 1. **`users`**

@@ -52,7 +52,7 @@ All diagrams use a horizontal layout (`flowchart LR`), 3 swimlanes (**Shop Owner
 - **Weighted Average Cost (WAC):** Omitting `unitCost` on `IN` preserves existing `unit_cost`. Providing `unitCost` sets `newUnitCost = importUnitCost` if `currentStock === 0` or `currentUnitCost === 0`, otherwise calculates weighted average rounded to 2 decimals.
 - **Post-`IN` Alert Check:** Alert evaluation runs after every movement type, including `IN`. A partial delivery that leaves `stockAfter <= reorderLevel` still triggers a `LOW` alert.
 - **MVP Scope Boundary:** Purchase orders and supplier payments are out of scope; supplier ordering happens off-system using contact details stored in `/suppliers` or `/inventory/:id`.
-- **Source Reference:** diagrams are verified against `docs/PROJECT_CONTEXT.md`, `docs/backend-architecture.md` and `server/src/modules/movements/movement.service.js`.
+- **Source Reference:** diagrams are verified against `docs/PROJECT_CONTEXT.md`, `docs/architecture/backend-architecture.md` and `server/src/modules/movements/movement.service.js`.
 
 ### B. Gaps on Current `main` vs. Real User Flow and Recommended Code / UI Fixes
 
