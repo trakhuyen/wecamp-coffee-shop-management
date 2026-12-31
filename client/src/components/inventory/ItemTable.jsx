@@ -11,6 +11,7 @@ export const td = 'px-3 py-3.5 whitespace-nowrap';
 // Click cycle on "Current stock": not sorted -> asc -> desc -> not sorted.
 const NEXT = { '': 'asc', asc: 'desc', desc: '' };
 
+/** Leave out onStock / onEdit / onDelete to hide those buttons (staff without edit permission). */
 export default function ItemTable({ items, stockSort = '', onSortStock, onEdit, onDelete, onStock }) {
   const navigate = useNavigate();
   return (
@@ -61,9 +62,9 @@ export default function ItemTable({ items, stockSort = '', onSortStock, onEdit, 
               </td>
               <td className={`${td} text-right`} onClick={(e) => e.stopPropagation()}>
                 <div className="flex justify-end gap-1">
-                  <IconButton icon="swap" label={`Stock in / out ${it.name}`} onClick={() => onStock(it)} />
-                  <IconButton icon="pencil" label={`Edit ${it.name}`} onClick={() => onEdit(it)} />
-                  <IconButton icon="trash" label={`Delete ${it.name}`} onClick={() => onDelete(it)} />
+                  {onStock && <IconButton icon="swap" label={`Stock in / out ${it.name}`} onClick={() => onStock(it)} />}
+                  {onEdit && <IconButton icon="pencil" label={`Edit ${it.name}`} onClick={() => onEdit(it)} />}
+                  {onDelete && <IconButton icon="trash" label={`Delete ${it.name}`} onClick={() => onDelete(it)} />}
                 </div>
               </td>
             </tr>

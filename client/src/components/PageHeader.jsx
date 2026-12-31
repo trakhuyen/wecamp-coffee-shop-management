@@ -1,36 +1,15 @@
 // Top bar ("Top bar 1200×72" in Figma): page title + subtitle on the left,
-// global search and the restock-alert bell on the right.
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { getDashboardSummary } from '../api/dashboard';
+// global search and the notification bell on the right.
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Icon from './Icon';
+import NotificationBell from './NotificationBell';
 
-export const STOCK_CHANGED = 'freshbrew:stock-changed';
-/** Call after any mutation so the bell count and the dashboard refresh. */
-export const notifyStockChanged = () => window.dispatchEvent(new Event(STOCK_CHANGED));
-
-function useAlertCount() {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      getDashboardSummary()
-        .then((s) => alive && setCount(s.lowStockCount + s.outOfStockCount))
-        .catch(() => {});
-    load();
-    window.addEventListener(STOCK_CHANGED, load);
-    return () => {
-      alive = false;
-      window.removeEventListener(STOCK_CHANGED, load);
-    };
-  }, []);
-  return count;
-}
+export { STOCK_CHANGED, notifyStockChanged } from '../utils/stockEvents';
 
 export default function PageHeader({ title, subtitle, breadcrumb }) {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
-  const alerts = useAlertCount();
 
   const submit = (e) => {
     e.preventDefault();
@@ -59,18 +38,7 @@ export default function PageHeader({ title, subtitle, breadcrumb }) {
             className="h-10 w-56 rounded-xl border border-cream-300 bg-white pr-3 pl-9 text-sm placeholder:text-ink-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none xl:w-72"
           />
         </form>
-        <Link
-          to="/#restock-alerts"
-          className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-cream-300 bg-white text-ink-900 hover:bg-cream-50"
-          aria-label={alerts ? `${alerts} restock alerts` : 'No restock alerts'}
-        >
-          <Icon name="bell" size={18} />
-          {alerts > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-semibold text-white">
-              {alerts}
-            </span>
-          )}
-        </Link>
+        <NotificationBell />
       </div>
     </header>
   );

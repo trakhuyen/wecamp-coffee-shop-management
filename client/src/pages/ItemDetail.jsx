@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getItem } from '../api/items';
 import { listItemMovements } from '../api/movements';
 import useAsync from '../hooks/useAsync';
+import useAuth from '../hooks/useAuth';
 import Button from '../components/Button';
 import StatusBadge from '../components/StatusBadge';
 import PageHeader, { PageBody } from '../components/PageHeader';
@@ -26,6 +27,7 @@ const backLink = (
 export default function ItemDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { canEditInventory } = useAuth();
   const [range, setRange] = useState('0');
 
   const item = useAsync(() => getItem(id), [id]);
@@ -96,20 +98,22 @@ export default function ItemDetail() {
               <h2 className="text-lg font-semibold text-ink-900">{it.name}</h2>
               <StatusBadge status={it.stockStatus} />
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button icon="arrowDown" onClick={() => actions.openStock(it, 'IN')}>
-                Stock in
-              </Button>
-              <Button variant="secondary" icon="arrowUp" onClick={() => actions.openStock(it, 'OUT')}>
-                Stock out
-              </Button>
-              <Button variant="ghost" icon="pencil" onClick={() => actions.openEdit(it)}>
-                Edit
-              </Button>
-              <Button variant="danger" icon="trash" onClick={() => actions.openDelete(it)}>
-                Delete
-              </Button>
-            </div>
+            {canEditInventory && (
+              <div className="flex flex-wrap gap-2">
+                <Button icon="arrowDown" onClick={() => actions.openStock(it, 'IN')}>
+                  Stock in
+                </Button>
+                <Button variant="secondary" icon="arrowUp" onClick={() => actions.openStock(it, 'OUT')}>
+                  Stock out
+                </Button>
+                <Button variant="ghost" icon="pencil" onClick={() => actions.openEdit(it)}>
+                  Edit
+                </Button>
+                <Button variant="danger" icon="trash" onClick={() => actions.openDelete(it)}>
+                  Delete
+                </Button>
+              </div>
+            )}
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             {facts.map(([label, value]) => (

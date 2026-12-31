@@ -49,9 +49,11 @@ export default function RestockAlerts({ items, onStockIn }) {
                     {out ? 'Out of stock' : 'Low'} · {formatQty(it.currentStock)} / {formatQty(it.reorderLevel, it.unit)}
                   </p>
                 </div>
-                <Button size="sm" onClick={() => onStockIn(it)} aria-label={`Stock in ${it.name}`}>
-                  Stock in
-                </Button>
+                {onStockIn && (
+                  <Button size="sm" onClick={() => onStockIn(it)} aria-label={`Stock in ${it.name}`}>
+                    Stock in
+                  </Button>
+                )}
               </li>
             );
           })}

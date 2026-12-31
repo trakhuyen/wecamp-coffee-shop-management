@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listItems } from '../api/items';
 import useAsync from '../hooks/useAsync';
+import useAuth from '../hooks/useAuth';
 import useDebounce from '../hooks/useDebounce';
 import Button from '../components/Button';
 import PageHeader, { PageBody } from '../components/PageHeader';
@@ -26,6 +27,7 @@ export default function Inventory() {
   const page = Number(params.get('page')) || 1;
   const debouncedSearch = useDebounce(search, 300);
   const toast = useToast();
+  const { canEditInventory } = useAuth();
 
   const { data, loading, error, reload } = useAsync(
     () =>
@@ -65,9 +67,11 @@ export default function Inventory() {
       <PageBody>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ItemFilters search={search} categoryId={categoryId} status={status} onChange={update} onReset={resetFilters} />
-          <Button icon="plus" onClick={actions.openAdd}>
-            Add ingredient
-          </Button>
+          {canEditInventory && (
+            <Button icon="plus" onClick={actions.openAdd}>
+              Add ingredient
+            </Button>
+          )}
         </div>
 
         <Card className="overflow-hidden">
@@ -90,11 +94,13 @@ export default function Inventory() {
             ) : (
               <EmptyState
                 title="No ingredients yet"
-                hint="Add your first ingredient to start tracking stock."
+                hint={canEditInventory ? 'Add your first ingredient to start tracking stock.' : 'The owner has not added any ingredients yet.'}
                 action={
-                  <Button icon="plus" onClick={actions.openAdd}>
-                    Add ingredient
-                  </Button>
+                  canEditInventory && (
+                    <Button icon="plus" onClick={actions.openAdd}>
+                      Add ingredient
+                    </Button>
+                  )
                 }
               />
             )
@@ -105,9 +111,9 @@ export default function Inventory() {
                   items={data.rows}
                   stockSort={stockSort}
                   onSortStock={(s) => update({ stockSort: s })}
-                  onEdit={actions.openEdit}
-                  onDelete={actions.openDelete}
-                  onStock={(it) => actions.openStock(it, 'IN')}
+                  onEdit={canEditInventory ? actions.openEdit : undefined}
+                  onDelete={canEditInventory ? actions.openDelete : undefined}
+                  onStock={canEditInventory ? (it) => actions.openStock(it, 'IN') : undefined}
                 />
               </div>
               <Pagination summary={`${rangeText(data, 'ingredients')} · deleted items are hidden`} page={data.page} pages={data.pages} onPage={(p) => update({ page: p })} />
