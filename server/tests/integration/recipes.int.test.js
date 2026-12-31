@@ -177,4 +177,25 @@ describe("Recipes API", () => {
     expect(macchiato.maxServings).toBe(0);
     expect(res.body.data.filter((r) => r.maxServings > 0).length).toBeGreaterThan(3);
   });
+
+  it("runs the demo seed again without undoing edits or failing on a taken name", async () => {
+    const recipes = (await request(app).get("/api/v1/recipes")).body.data;
+    const macchiato = recipes.find((r) => r.name === "Caramel Macchiato");
+    const mocha = recipes.find((r) => r.name === "Mocha");
+    const cup = macchiato.lines.find((l) => l.itemSku === "PK-C16");
+    expect((await request(app).put(`/api/v1/recipes/${macchiato.id}`).send({ lines: [{ itemId: cup.itemId, quantity: 1 }] })).status).toBe(200);
+
+    // A shop-made "Mocha" takes the name of the demo one.
+    expect((await request(app).delete(`/api/v1/recipes/${mocha.id}`)).status).toBe(200);
+    await pool.query("DELETE FROM recipes WHERE id = $1", [mocha.id]);
+    const own = await request(app).post("/api/v1/recipes").send({ name: "Mocha", lines: [{ itemId: cup.itemId, quantity: 1 }] });
+    expect(own.status).toBe(201);
+
+    await pool.query(await readSeed("002_recipes_seed.sql"));
+
+    const after = (await request(app).get("/api/v1/recipes")).body.data;
+    expect(after).toHaveLength(7);
+    expect(after.find((r) => r.name === "Caramel Macchiato").lines).toHaveLength(1);
+    expect(after.find((r) => r.name === "Mocha")).toMatchObject({ id: own.body.data.id, lines: [expect.objectContaining({ itemSku: "PK-C16" })] });
+  });
 });
