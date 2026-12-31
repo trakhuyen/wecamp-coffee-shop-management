@@ -1,5 +1,5 @@
 // SQL for dashboard figures. Returns raw rows; mapping happens in dashboard.service.js.
-import { query } from "../../config/db.js";
+import { query } from "../config/db.js";
 
 const TOP_USED_LIMIT = 5;
 

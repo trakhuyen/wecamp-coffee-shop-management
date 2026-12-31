@@ -1,9 +1,9 @@
 // Auth business logic: password check and JWT issue/verify
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import env from "../../config/env.js";
-import ApiError from "../../utils/apiError.js";
-import { findUserByEmail, findUserById } from "./auth.repository.js";
+import env from "../config/env.js";
+import ApiError from "../utils/apiError.js";
+import { findUserByEmail, findUserById } from "../repositories/auth.repository.js";
 
 // Compared against when the email does not exist, so a wrong email takes as long
 // as a wrong password and response time does not reveal which emails are registered.

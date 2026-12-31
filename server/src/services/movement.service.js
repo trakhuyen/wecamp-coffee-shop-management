@@ -1,13 +1,13 @@
 // Stock movement rules: quantity delta, stock limits, weighted average cost, restock alerts.
 // SQL lives in movement.repository.js; every write runs in one transaction.
-import withTransaction from "../../config/transaction.js";
-import ApiError from "../../utils/apiError.js";
-import { computeStockStatus } from "../../utils/stockStatus.js";
-import { computeWeightedAverageCost } from "../../utils/weightedAverageCost.js";
-import { findActiveUserId, findDefaultOwnerId } from "../auth/auth.repository.js";
-import { getItemById } from "../items/item.service.js";
-import * as movementRepository from "./movement.repository.js";
-import { MAX_STOCK } from "./movement.schemas.js";
+import withTransaction from "../config/transaction.js";
+import ApiError from "../utils/apiError.js";
+import { computeStockStatus } from "../utils/stockStatus.js";
+import { computeWeightedAverageCost } from "../utils/weightedAverageCost.js";
+import { findActiveUserId, findDefaultOwnerId } from "../repositories/auth.repository.js";
+import { getItemById } from "./item.service.js";
+import * as movementRepository from "../repositories/movement.repository.js";
+import { MAX_STOCK } from "../validations/movement.validation.js";
 
 export function toMovement(row) {
   return {

@@ -1,4 +1,4 @@
-import * as itemService from './item.service.js';
+import * as itemService from '../services/item.service.js';
 
 export async function getItems(req, res) {
   const result = await itemService.listItems(req.validate.query);

@@ -1,5 +1,5 @@
 // SQL for categories, units and suppliers. Returns raw rows; mapping happens in master.service.js.
-import { query } from "../../config/db.js";
+import { query } from "../config/db.js";
 
 const SUPPLIER_COLUMNS =
   "id, name, contact_person, phone, email, notes, created_at, updated_at";

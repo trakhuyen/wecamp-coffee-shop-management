@@ -1,6 +1,6 @@
 // SQL for stock_movements and the row locks a movement needs.
 // Functions that take `client` must run inside withTransaction().
-import { query } from "../../config/db.js";
+import { query } from "../config/db.js";
 
 // History keeps movements of soft-deleted items, so inventory_items is joined
 // without the deleted_at filter.

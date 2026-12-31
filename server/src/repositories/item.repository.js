@@ -1,6 +1,6 @@
 // SQL for inventory_items. Returns raw rows; mapping to API objects happens in item.service.js.
 // Functions that take `db` (or `client`) can run inside a transaction client.
-import { query } from "../../config/db.js";
+import { query } from "../config/db.js";
 
 const defaultDb = { query };
 

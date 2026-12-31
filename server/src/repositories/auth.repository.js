@@ -1,5 +1,5 @@
 // SQL for the users table. Functions that take `db` also run inside a transaction client.
-import { query } from "../../config/db.js";
+import { query } from "../config/db.js";
 
 const defaultDb = { query };
 

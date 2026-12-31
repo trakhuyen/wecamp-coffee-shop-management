@@ -1,5 +1,5 @@
-import { listAlertsQuerySchema } from '../../src/modules/items/item.schemas.js';
-import { evaluateRestockAlert } from '../../src/modules/movements/movement.service.js';
+import { listAlertsQuerySchema } from '../../src/validations/item.validation.js';
+import { evaluateRestockAlert } from '../../src/services/movement.service.js';
 
 describe('Restock alert trigger & alerts query unit tests', () => {
   describe('evaluateRestockAlert(stockAfter, reorderLevel)', () => {

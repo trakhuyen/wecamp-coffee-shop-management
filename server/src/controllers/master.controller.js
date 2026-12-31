@@ -1,4 +1,4 @@
-import * as masterService from "./master.service.js";
+import * as masterService from "../services/master.service.js";
 
 export async function listCategories(req, res) {
   const data = await masterService.listCategories();

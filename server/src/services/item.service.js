@@ -1,10 +1,10 @@
 // Inventory item business rules. SQL lives in item.repository.js.
 import crypto from "node:crypto";
-import withTransaction from "../../config/transaction.js";
-import ApiError from "../../utils/apiError.js";
-import { computeStockStatus } from "../../utils/stockStatus.js";
-import { findDefaultOwnerId } from "../auth/auth.repository.js";
-import * as itemRepository from "./item.repository.js";
+import withTransaction from "../config/transaction.js";
+import ApiError from "../utils/apiError.js";
+import { computeStockStatus } from "../utils/stockStatus.js";
+import { findDefaultOwnerId } from "../repositories/auth.repository.js";
+import * as itemRepository from "../repositories/item.repository.js";
 
 function mapItemRow(row) {
   const currentStock = Number(row.current_stock);

@@ -1,5 +1,5 @@
 // Dashboard HTTP controllers
-import * as dashboardService from "./dashboard.service.js";
+import * as dashboardService from "../services/dashboard.service.js";
 
 export async function getSummary(req, res) {
   const data = await dashboardService.getSummary();

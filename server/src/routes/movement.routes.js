@@ -1,13 +1,13 @@
 import { Router } from "express";
-import validate from "../../middlewares/validate.js";
-import { optionalAuth } from "../../middlewares/requireAuth.js";
-import { createMovement, listItemMovements, listMovements } from "./movement.controller.js";
+import validate from "../middlewares/validate.js";
+import { optionalAuth } from "../middlewares/requireAuth.js";
+import { createMovement, listItemMovements, listMovements } from "../controllers/movement.controller.js";
 import {
   createMovementBodySchema,
   idParamsSchema,
   listItemMovementsQuerySchema,
   listMovementsQuerySchema,
-} from "./movement.schemas.js";
+} from "../validations/movement.validation.js";
 
 const router = Router();
 

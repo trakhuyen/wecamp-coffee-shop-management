@@ -1,5 +1,5 @@
 import { Router } from "express";
-import validate from "../../middlewares/validate.js";
+import validate from "../middlewares/validate.js";
 import {
   createSupplier,
   deleteCategory,
@@ -8,12 +8,12 @@ import {
   listSuppliers,
   listUnits,
   updateSupplier,
-} from "./master.controller.js";
+} from "../controllers/master.controller.js";
 import {
   createSupplierBodySchema,
   idParamsSchema,
   updateSupplierBodySchema,
-} from "./master.schemas.js";
+} from "../validations/master.validation.js";
 
 const router = Router();
 

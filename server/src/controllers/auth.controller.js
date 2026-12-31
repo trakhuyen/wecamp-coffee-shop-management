@@ -1,5 +1,5 @@
 // Auth HTTP controllers
-import * as authService from "./auth.service.js";
+import * as authService from "../services/auth.service.js";
 
 export async function login(req, res) {
   const data = await authService.login(req.validate.body);

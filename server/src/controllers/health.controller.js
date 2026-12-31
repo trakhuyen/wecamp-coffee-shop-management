@@ -1,4 +1,4 @@
-import { checkDb } from "./health.service.js";
+import { checkDb } from "../services/health.service.js";
 
 export async function getHealth(req, res) {
   await checkDb();

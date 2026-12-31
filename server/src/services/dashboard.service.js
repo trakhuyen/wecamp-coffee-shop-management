@@ -1,7 +1,7 @@
 // Dashboard figures built from items, movements and the dashboard repository.
-import { listAlertItems } from "../items/item.service.js";
-import { listMovements } from "../movements/movement.service.js";
-import * as dashboardRepository from "./dashboard.repository.js";
+import { listAlertItems } from "./item.service.js";
+import { listMovements } from "./movement.service.js";
+import * as dashboardRepository from "../repositories/dashboard.repository.js";
 
 const RECENT_ACTIVITY_LIMIT = 10;
 

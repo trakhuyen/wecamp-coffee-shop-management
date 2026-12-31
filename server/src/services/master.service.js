@@ -1,6 +1,6 @@
 // Master data rules (categories, units, suppliers). SQL lives in master.repository.js.
-import ApiError from "../../utils/apiError.js";
-import * as masterRepository from "./master.repository.js";
+import ApiError from "../utils/apiError.js";
+import * as masterRepository from "../repositories/master.repository.js";
 
 const PG_FOREIGN_KEY_VIOLATION = "23503";
 

@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import Joi from 'joi';
-import ApiError from '../../utils/apiError.js';
-import validateRequest from '../../middlewares/validate.js';
-import { listAlertsQuerySchema, listItemsQuerySchema } from './item.schemas.js';
+import ApiError from '../utils/apiError.js';
+import validateRequest from '../middlewares/validate.js';
+import { listAlertsQuerySchema, listItemsQuerySchema } from '../validations/item.validation.js';
 import {
   createItem,
   deleteItem,
@@ -10,7 +10,7 @@ import {
   getItemAlerts,
   getItems,
   updateItem,
-} from './item.controller.js';
+} from '../controllers/item.controller.js';
 
 const router = Router();
 

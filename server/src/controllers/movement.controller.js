@@ -1,5 +1,5 @@
 // Movement HTTP controllers
-import * as movementService from "./movement.service.js";
+import * as movementService from "../services/movement.service.js";
 
 export async function listMovements(req, res) {
   const { data, meta } = await movementService.listMovements(req.validate.query);
