@@ -7,6 +7,7 @@ import itemRouter from "./item.routes.js";
 import movementRouter, { itemMovementRouter } from "./movement.routes.js";
 import authRouter from "./auth.routes.js";
 import dashboardRouter from "./dashboard.routes.js";
+import recipeRouter from "./recipe.routes.js";
 
 const apiRouter = Router();
 
@@ -17,5 +18,6 @@ apiRouter.use("/items/:id/movements", itemMovementRouter);
 apiRouter.use("/movements", movementRouter);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/dashboard", dashboardRouter);
+apiRouter.use("/recipes", recipeRouter);
 
 export default apiRouter;
