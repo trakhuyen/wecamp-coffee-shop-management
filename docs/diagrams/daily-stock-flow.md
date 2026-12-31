@@ -18,7 +18,7 @@ All diagrams use a horizontal layout (`flowchart LR`), 3 swimlanes (**Shop Owner
 
 ### Priority 1 (Main Presentation Slide): `daily-stock-flow` — Core Daily Stock Operations Flow
 
-- **Mermaid source:** `.agent/daily-stock-flow.md`
+- **Diagram:** ![Daily stock flow, core version](images/activity-diagrams/daily-stock-core.png)
 - **Objective:** Cover the complete end-to-end daily operational loop for the mid-project review (`#55` / `#17`), aligned with current UI and API contracts.
 - **Key Decision Branches and Flows:**
   1. **Account Authentication (`POST /api/v1/auth/login`):** Validates credentials and `is_active` status. Rejects invalid or disabled accounts (`401` or `403`) and loops back to login input; issues an `8h` JWT on success and loads `GET /api/v1/dashboard/summary`.
@@ -31,12 +31,12 @@ All diagrams use a horizontal layout (`flowchart LR`), 3 swimlanes (**Shop Owner
 
 ### Priority 1B (Compact Slide Version): `daily-stock-flow-compact` — Core Daily Stock Operations (Compact)
 
-- **Mermaid source:** `.agent/daily-stock-flow-compact.md`
+- **Diagram:** ![Daily stock flow, compact version](images/activity-diagrams/daily-stock-compact.png)
 - **Objective:** Streamlined version with fewer nodes for fast 16:9 slide presentation while preserving all 3 swimlanes, the two required decision branches (`enough stock?`, `at or below reorder level?`), and end-of-day stocktake (`ADJUST`).
 
 ### Priority 2 (Appendix Slide): `catalog-supplier-audit-flow` — Catalog, Supplier, and Audit History Flow
 
-- **Mermaid source:** `.agent/catalog-supplier-audit-flow.md`
+- **Details and diagrams:** [catalog-supplier-audit-flow.md](catalog-supplier-audit-flow.md)
 - **Objective:** Cover supporting MVP workflows:
   1. **Supplier Management (`/suppliers`):** Create, update, or soft-delete (`deleted_at = NOW()`) suppliers while preserving historical `IN` movement attribution.
   2. **Ingredient Onboarding and Lifecycle (`/inventory`, `/inventory/:id`):** Enforce unique active SKU (`409 DUPLICATE_SKU`, auto-generating `FB-...` when blank), atomically record `INITIAL_STOCK` when `initialStock > 0`, forbid direct `currentStock` edits on `PUT`, soft-delete archived items, and block hard-deleting referenced categories (`409 RESOURCE_IN_USE`).
@@ -52,7 +52,7 @@ All diagrams use a horizontal layout (`flowchart LR`), 3 swimlanes (**Shop Owner
 - **Weighted Average Cost (WAC):** Omitting `unitCost` on `IN` preserves existing `unit_cost`. Providing `unitCost` sets `newUnitCost = importUnitCost` if `currentStock === 0` or `currentUnitCost === 0`, otherwise calculates weighted average rounded to 2 decimals.
 - **Post-`IN` Alert Check:** Alert evaluation runs after every movement type, including `IN`. A partial delivery that leaves `stockAfter <= reorderLevel` still triggers a `LOW` alert.
 - **MVP Scope Boundary:** Purchase orders and supplier payments are out of scope; supplier ordering happens off-system using contact details stored in `/suppliers` or `/inventory/:id`.
-- **Source Reference Note:** Issue `#55` mentions `docs/backend-architecture.md` (not present in the repo); diagrams are verified directly against `docs/PROJECT_CONTEXT.md` and `server/src/modules/movements/movement.service.js`.
+- **Source Reference:** diagrams are verified against `docs/PROJECT_CONTEXT.md`, `docs/backend-architecture.md` and `server/src/modules/movements/movement.service.js`.
 
 ### B. Gaps on Current `main` vs. Real User Flow and Recommended Code / UI Fixes
 
@@ -60,15 +60,11 @@ All diagrams use a horizontal layout (`flowchart LR`), 3 swimlanes (**Shop Owner
    - *Current `main` state:* Users can access `/`, `/inventory`, `/history`, and `/suppliers` without signing in, and `POST /api/v1/movements` uses `optionalAuth` (falling back to the default `OWNER` user).
    - *Why the diagram starts with Sign-In:* In real shop operations, staff and owners sign in at shift start so `created_by` accurately tracks accountability in the audit ledger.
    - *Recommended Code/UI fix:* Wrap `<Layout />` in `client/src/App.jsx` with an auth guard redirecting unauthenticated users to `/login`, and switch `POST /api/v1/movements` to `requireAuth` once auth integration is complete.
-2. **Dashboard Summary Route Not Mounted on `main`:**
-   - *Current `main` state:* `Dashboard.jsx` and `PageHeader.jsx` call `GET /api/v1/dashboard/summary`, while `server/src/modules/dashboard/dashboard.routes.js` on `main` is still an unmounted stub (pending merge from `feat/14-dashboard`).
-   - *Why the diagram includes `GET /api/v1/dashboard/summary`:* It is the official landing data contract in `PROJECT_CONTEXT.md`.
-   - *Recommended Code fix:* Merge `feat/14-dashboard` into `main` before the live demo so `VITE_USE_MOCK=false` works without `404`.
-3. **Extra Clicks for `Stock out` / `Adjust` and Missing Supplier Contact on Alerts:**
+2. **Extra Clicks for `Stock out` / `Adjust` and Missing Supplier Contact on Alerts:**
    - *Current `main` state:* `Inventory.jsx` opens `StockMovementDialog` defaulted to `IN` for every row; `ItemDetail.jsx` has `Stock in` and `Stock out` buttons but no direct `Adjust` button; `RestockAlerts.jsx` omits default supplier name and phone inline.
    - *Why the diagram models direct actions:* Daytime `OUT`, closing `ADJUST`, and calling suppliers from alerts are high-frequency owner tasks.
    - *Recommended UI fix:* Add direct `Stock out` and `Adjust` triggers on `ItemTable` and `ItemDetail.jsx`, and show `defaultSupplierName` and phone inline inside `RestockAlerts.jsx`.
-4. **Pre-filled `Unit cost` on `Stock in` (`StockMovementDialog.jsx`):**
+3. **Pre-filled `Unit cost` on `Stock in` (`StockMovementDialog.jsx`):**
    - *Current `main` state:* Opening `Stock in` pre-fills `unitCost` with the item's current `unitCost`. If an owner logs a delivery without an invoice and leaves it as-is, the old cost is submitted instead of omitting `unitCost`.
    - *Why the diagram treats `unitCost` as optional:* WAC should only recalculate when a new batch price is explicitly entered.
    - *Recommended UI fix:* Leave `unitCost` empty by default in `StockMovementDialog.jsx` and show the current cost in the placeholder/hint.

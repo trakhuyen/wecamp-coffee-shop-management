@@ -20,7 +20,7 @@ Both diagrams use a horizontal layout (`flowchart LR`), 3 swimlanes (**Shop Owne
 
 ### Detailed Version: `catalog-supplier-audit-flow`
 
-- **Mermaid source:** `.agent/catalog-supplier-audit-flow.md`
+- **Diagram:** ![Catalog, supplier and audit flow, detailed version](images/activity-diagrams/catalog-supplier-audit-core.png)
 - **Objective:** Show all supporting MVP decision branches, error paths, and database integrity rules in full detail.
 - **Decision Branches:**
   - *Supplier action?* (`Create or update` vs. `Deactivate` soft delete).
@@ -32,7 +32,7 @@ Both diagrams use a horizontal layout (`flowchart LR`), 3 swimlanes (**Shop Owne
 
 ### Compact Slide Version: `catalog-supplier-audit-flow-compact`
 
-- **Mermaid source:** `.agent/catalog-supplier-audit-flow-compact.md`
+- **Diagram:** ![Catalog, supplier and audit flow, compact version](images/activity-diagrams/catalog-supplier-audit-compact.png)
 - **Objective:** Condensed 3-swimlane version for appendix slides when presentation time is limited.
 
 ### Endpoint and UI Mapping
