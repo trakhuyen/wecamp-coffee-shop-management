@@ -27,9 +27,11 @@ Phase 1 MVP inventory management backend and frontend built with Node.js, Expres
 ├── server/
 │   ├── database/                           # DB schema & seed data
 │   │   ├── migrations/
-│   │   │   └── 001_init_core_schema.sql    # DDL with 6 tables, PK/FK, CHECK constraints, Indexes
+│   │   │   ├── 001_init_core_schema.sql    # DDL with 6 tables, PK/FK, CHECK constraints, Indexes
+│   │   │   └── 002_add_recipes.sql         # Stage 2: recipes + recipe_lines
 │   │   └── seeds/
-│   │       └── 001_dev_seed.sql            # Seed data for demo (Owner, Categories, Suppliers, Items, Logs)
+│   │       ├── 001_dev_seed.sql            # Seed data for demo (Owner, Categories, Suppliers, Items, Logs)
+│   │       └── 002_recipes_seed.sql        # 7 demo recipes built from the seed ingredients
 │   ├── src/
 │   │   ├── config/
 │   │   │   ├── env.js                      # Environment variables (PORT, DATABASE_URL, JWT_*)
@@ -129,14 +131,18 @@ If PostgreSQL 16 is installed on your machine and listening on port 5432 with us
   $env:PGPASSWORD = "postgres"
   psql -U postgres -c "CREATE DATABASE freshbrew"
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/001_init_core_schema.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/002_add_recipes.sql
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/001_dev_seed.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/002_recipes_seed.sql
   ```
 - **Bash:**
   ```bash
   export PGPASSWORD=postgres
   psql -U postgres -c "CREATE DATABASE freshbrew"
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/001_init_core_schema.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/002_add_recipes.sql
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/001_dev_seed.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/002_recipes_seed.sql
   ```
 
 If your user, password or port differ, update `DATABASE_URL` in `server/.env` to match. Skip step 3 below; the seed details and demo accounts in it still apply.
@@ -156,7 +162,24 @@ If the volume was already created before adding `001_init_core_schema.sql`, appl
   docker compose exec -T postgres psql -U postgres -d freshbrew -c "\dt"
   ```
 
-Expected tables: `users`, `categories`, `suppliers`, `units`, `inventory_items`, `stock_movements`.
+Expected tables: `users`, `categories`, `suppliers`, `units`, `inventory_items`, `stock_movements`, plus `recipes` and `recipe_lines` after `002_add_recipes.sql`.
+
+#### Add Recipes to an Existing Database
+
+Databases created before the recipes feature need the stage 2 migration and seed once (both can run again safely):
+
+- **PowerShell:**
+  ```powershell
+  Get-Content -Raw server/database/migrations/002_add_recipes.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew
+  Get-Content -Raw server/database/seeds/002_recipes_seed.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew
+  ```
+- **Bash:**
+  ```bash
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew < server/database/migrations/002_add_recipes.sql
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d freshbrew < server/database/seeds/002_recipes_seed.sql
+  ```
+
+Without Docker, run the same two files with `psql -f` as in step 2b.
 
 #### Load Demo Seed Data Manually
 
