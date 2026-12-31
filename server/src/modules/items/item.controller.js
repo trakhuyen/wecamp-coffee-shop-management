@@ -30,7 +30,7 @@ export async function getItem(req, res) {
 }
 
 export async function createItem(req, res) {
-  const item = await itemService.createItem(req.body);
+  const item = await itemService.createItem(req.body, req.user?.id);
 
   res.status(201).json({
     success: true,

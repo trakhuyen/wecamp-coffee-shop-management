@@ -100,6 +100,7 @@ PORT=5000
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/freshbrew
 JWT_SECRET="change-me-to-a-long-random-string"
 JWT_EXPIRES_IN="8h"
+OPEN_OWNER_SIGNUP=false
 ```
 
 > **Port 5432 already in use?** Create a `.env` file in the repository root with `POSTGRES_PORT=5433` and update the port in `server/.env` (`DATABASE_URL=postgres://postgres:postgres@localhost:5433/freshbrew`). Both `.env` files are git-ignored.
@@ -131,6 +132,7 @@ If PostgreSQL 16 is installed on your machine and listening on port 5432 with us
   $env:PGPASSWORD = "postgres"
   psql -U postgres -c "CREATE DATABASE freshbrew"
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/001_init_core_schema.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/003_staff_permissions.sql
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/001_dev_seed.sql
   ```
 - **Bash:**
@@ -138,6 +140,7 @@ If PostgreSQL 16 is installed on your machine and listening on port 5432 with us
   export PGPASSWORD=postgres
   psql -U postgres -c "CREATE DATABASE freshbrew"
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/001_init_core_schema.sql
+  psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/migrations/003_staff_permissions.sql
   psql -U postgres -d freshbrew -v ON_ERROR_STOP=1 -f server/database/seeds/001_dev_seed.sql
   ```
 
@@ -185,6 +188,25 @@ The default active `OWNER` (`owner@freshbrew.local`) has UUID `16000000-0000-400
 | STAFF | `staff@freshbrew.local` | `FreshBrewStaff123!` |
 
 Use these local demo accounts with `POST /api/v1/auth/login` after setting `JWT_SECRET` in `server/.env`. The seed stores bcrypt hashes and fills missing passwords on existing active demo accounts with the matching role. Previously configured passwords are preserved.
+
+#### Accounts and Roles
+
+The app opens on `/login`. Every API route except `/health`, `/auth/login`, `/auth/signup-status` and `/auth/register` needs a signed-in user.
+
+- **Owner:** `/signup` creates the owner and closes once the shop has one. The demo seed already has an owner, so set `OPEN_OWNER_SIGNUP=true` in `server/.env` to try the page (local use only: anyone could then become an owner).
+- **Staff:** the owner adds, locks and resets staff accounts on the `/staff` page. Locking takes effect at once.
+
+| Action | OWNER | STAFF |
+| --- | --- | --- |
+| View stock, history and dashboard | Yes | Yes |
+| Stock in / out, adjust a stock count | Yes | Only with **Edit inventory** |
+| Add, edit, delete ingredients | Yes | Only with **Edit inventory** |
+| Manage suppliers | Yes | No |
+| Manage staff accounts (add, rename, lock, new password) | Yes | No |
+
+The owner turns **Edit inventory** on or off for each person on the `/staff` page. It is off by default.
+
+Databases created before this feature need the migration once: run `server/database/migrations/003_staff_permissions.sql` the same way as `001_init_core_schema.sql` in step 3 (or 2b without Docker). It can run again safely.
 
 To generate a replacement bcrypt hash for local development, run `node scripts/hash-password.js "<password>"` from `server/`.
 

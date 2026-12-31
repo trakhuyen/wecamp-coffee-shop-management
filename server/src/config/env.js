@@ -17,6 +17,9 @@ const env = {
   get jwtExpiresIn() {
     return process.env.JWT_EXPIRES_IN || "8h";
   },
+  get openOwnerSignup() {
+    return process.env.OPEN_OWNER_SIGNUP === "true";
+  },
 };
 
 // Called once by server.js before listening, so a missing variable stops startup with a

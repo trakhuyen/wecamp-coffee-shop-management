@@ -1,5 +1,6 @@
 import { jest } from "@jest/globals";
 import request from "supertest";
+import ownerAuthMock from "../helpers/ownerAuthMock.js";
 
 const query = jest.fn();
 jest.unstable_mockModule("../../src/config/db.js", () => ({
@@ -7,6 +8,7 @@ jest.unstable_mockModule("../../src/config/db.js", () => ({
   query,
 }));
 
+jest.unstable_mockModule("../../src/middlewares/requireAuth.js", ownerAuthMock);
 const { default: app } = await import("../../src/app.js");
 
 const CREATED_AT = "2026-12-01T00:00:00.000Z";

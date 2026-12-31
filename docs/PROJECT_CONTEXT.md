@@ -267,6 +267,14 @@ Follow a strict layer separation per feature module (details: `docs/architecture
   - `PUT /api/v1/suppliers/:id` — Update only the supplied fields (at least one). `null` or an empty string clears an optional field.
   - `DELETE /api/v1/suppliers/:id` — Soft delete (`deleted_at = NOW()`). Returns `200` with `{ id, deletedAt }`.
   - *(Optional if needed: `POST /api/v1/categories`)*
+- **Auth & Accounts** (one shop, roles `OWNER` and `STAFF`)
+  - Every endpoint except `/health`, `/auth/login`, `/auth/signup-status` and `/auth/register` needs `Authorization: Bearer <token>` (`401 UNAUTHORIZED`). Owner-only endpoints return `403 FORBIDDEN` to staff.
+  - `GET /api/v1/auth/signup-status` — `{ open }`. `false` once an active owner exists, unless `OPEN_OWNER_SIGNUP=true`.
+  - `POST /api/v1/auth/register` — Create the owner (`fullName`, `email`, `password` of 8+ characters). Returns `201` with `{ token, user }`, `403 SIGNUP_CLOSED` or `409 EMAIL_TAKEN`.
+  - `GET | POST /api/v1/auth/staff` — Owner only. List or create `STAFF` accounts (same body as register).
+  - `PATCH /api/v1/auth/staff/:id` — Owner only. `fullName` renames, `isActive` locks / unlocks, `password` sets a new password, `canEditInventory` grants or removes the edit permission (`users.can_edit_inventory`, default `false`).
+  - Owner, or staff with `canEditInventory`: `POST | PUT | DELETE /items`, `DELETE /categories/:id` and `POST /movements`. Other staff can only read.
+  - Owner only as well: `POST | PUT | DELETE /suppliers`.
 - **Inventory Items**
   - `GET /api/v1/items` — Query params: `search` (by name/sku), `categoryId`, `status` (`OK | LOW | OUT`), `sortBy` (`name | currentStock | updatedAt`), `sortOrder` (`asc | desc`), `page`, `limit`.
   - `GET /api/v1/items/:id` — Item details + computed `stockStatus` (and optionally recent movements or fetched via movements endpoint).
