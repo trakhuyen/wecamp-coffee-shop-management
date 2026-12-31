@@ -16,8 +16,8 @@
   - **IN SCOPE:** `users`, `categories`, `suppliers`, `units`, `inventory_items`, `stock_movements`.
   - **OUT OF SCOPE (DO NOT generate tables, routes, or code for):**
     - `products`, `product_variants`, `recipe_versions` (Phase 2 scalability ERD only — do not implement).
-  - **Stage 2 added after the MVP (#68):** `recipes` + `recipe_lines` (`002_add_recipes.sql`). Preparing a recipe writes ordinary `OUT` / `DAILY_USAGE` movements, so the 6 core tables are unchanged. Still out of scope: recipe versions, sub-recipes, automatic deduction from POS sales.
     - POS integration, automatic deduction from sales, multi-branch, multi-currency, payment/supplier ordering, AI features, cloud deployment, CSV export (unless explicitly requested after Must-Haves are done).
+  - **Stage 2 added after the MVP (#68):** `recipes` + `recipe_lines` (`002_add_recipes.sql`). Preparing a recipe writes ordinary `OUT` / `DAILY_USAGE` movements, so the 6 core tables are unchanged. Still out of scope: recipe versions, sub-recipes, automatic deduction from POS sales.
   - **Authentication (Phase 1):**
     - Login and current-user endpoints (`POST /api/v1/auth/login`, `GET /api/v1/auth/me`) use bcrypt password verification and JWT authentication (issue #32, PR #33).
     - Seed **1 default `OWNER` and 1 `STAFF` user** in `users` with bcrypt password hashes. Demo credentials are documented in `README.md`.
