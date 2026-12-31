@@ -1,4 +1,4 @@
-// Joi schemas for the movements module
+// Joi schemas for the movements routes
 import Joi from "joi";
 
 export const MOVEMENT_TYPES = Object.freeze(["IN", "OUT", "ADJUST"]);

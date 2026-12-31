@@ -1,4 +1,4 @@
-// Joi schemas for the dashboard module
+// Joi schemas for the dashboard routes
 import Joi from "joi";
 
 export const USAGE_STATS_DAYS = Object.freeze([7, 30]);

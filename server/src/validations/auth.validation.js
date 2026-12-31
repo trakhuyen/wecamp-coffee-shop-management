@@ -1,4 +1,4 @@
-// Joi schemas for the auth module
+// Joi schemas for the auth routes
 import Joi from "joi";
 
 export const loginBodySchema = Joi.object({

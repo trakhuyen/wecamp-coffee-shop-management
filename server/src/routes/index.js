@@ -1,5 +1,5 @@
 // Every REST endpoint is mounted here, under /api/v1 (see app.js).
-// Each feature module owns its own router: src/modules/<feature>/<feature>.routes.js
+// Each feature has its own router in this folder: <feature>.routes.js
 import { Router } from "express";
 import healthRouter from "./health.routes.js";
 import masterRouter from "./master.routes.js";
