@@ -1,7 +1,10 @@
 import "dotenv/config";
 import fs from "node:fs/promises";
+import jwt from "jsonwebtoken";
 import pg from "pg";
 import request from "supertest";
+
+process.env.JWT_SECRET = process.env.JWT_SECRET || "int-test-jwt-secret";
 
 const TEST_DB_NAME = "freshbrew_test_dashboard";
 const readSql = (path) => fs.readFile(new URL(`../../database/${path}`, import.meta.url), "utf8");
@@ -60,8 +63,16 @@ const insertMovement = (itemId, delta, { daysAgo = 0, type = delta < 0 ? "OUT" :
 const softDelete = (id) =>
   pool.query("UPDATE inventory_items SET deleted_at = NOW() WHERE id = $1", [id]);
 
-async function getData(path) {
-  const res = await request(app).get(`/api/v1/dashboard/${path}`);
+async function getData(path, role = null) {
+  const req = request(app).get(`/api/v1/dashboard/${path}`);
+  if (role) {
+    const token = jwt.sign({ role }, process.env.JWT_SECRET, {
+      subject: ownerId,
+      expiresIn: "1h",
+    });
+    req.set("Authorization", `Bearer ${token}`);
+  }
+  const res = await req;
   expect(res.status).toBe(200);
   expect(res.body.success).toBe(true);
   return res.body.data;
@@ -100,10 +111,21 @@ describe("GET /api/v1/dashboard/summary", () => {
       totalItems: 0,
       lowStockCount: 0,
       outOfStockCount: 0,
+      todayMovementsCount: 0,
       totalStockValue: 0,
       lowStockItems: [],
       recentActivity: [],
     });
+  });
+
+  it("omits totalStockValue for STAFF and returns todayMovementsCount", async () => {
+    const itemId = await insertItem("Arabica Beans", { stock: 10, unitCost: 300000 });
+    await insertMovement(itemId, -2, { daysAgo: 0 });
+    await insertMovement(itemId, -1, { daysAgo: 1 });
+
+    const staffSummary = await getData("summary", "STAFF");
+    expect(staffSummary.todayMovementsCount).toBe(1);
+    expect(staffSummary).not.toHaveProperty("totalStockValue");
   });
 
   it("counts items by status and rounds the total stock value to 2 decimals", async () => {
@@ -242,5 +264,124 @@ describe("GET /api/v1/dashboard/usage-stats", () => {
     expect(topUsedItems.map((i) => i.totalUsed)).toEqual([6, 5, 4, 3, 2]);
     // Past usage of a deleted item still happened, so the daily total keeps it.
     expect(dailyUsage.at(-1).totalQuantity).toBe(121);
+  });
+});
+
+describe("Role-based Owner & Staff dashboard chart endpoints", () => {
+  it("blocks STAFF from reading Owner financial endpoints with 403 FORBIDDEN", async () => {
+    const staffToken = jwt.sign({ role: "STAFF" }, process.env.JWT_SECRET, {
+      subject: ownerId,
+      expiresIn: "1h",
+    });
+
+    for (const path of ["stock-value", "usage-value", "usage-value?granularity=month"]) {
+      const res = await request(app)
+        .get(`/api/v1/dashboard/${path}`)
+        .set("Authorization", `Bearer ${staffToken}`);
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({ success: false, error: { code: "FORBIDDEN" } });
+    }
+  });
+
+  it("returns Owner stock value grouped by category and excludes soft-deleted items", async () => {
+    const dairyId = await insertReturningId("INSERT INTO categories (name) VALUES ('Dairy')");
+    await insertItem("Arabica Beans", { stock: 4.5, unitCost: 320000 });
+    await insertItem("Robusta Beans", { stock: 1.2, unitCost: 180000 });
+    const deletedId = await insertItem("Deleted Beans", { stock: 5, unitCost: 500000 });
+    await softDelete(deletedId);
+    await insertReturningId(
+      `INSERT INTO inventory_items
+         (category_id, unit_id, sku, name, current_stock, reorder_level, unit_cost)
+       VALUES ($1, $2, 'DA-MLK', 'Fresh Milk', 10, 4, 38000)`,
+      [dairyId, unitId]
+    );
+
+    const data = await getData("stock-value", "OWNER");
+    expect(data).toEqual({
+      totalValue: 2036000,
+      categories: [
+        { categoryId, categoryName: "Coffee Beans", itemCount: 2, totalValue: 1656000 },
+        { categoryId: dairyId, categoryName: "Dairy", itemCount: 1, totalValue: 380000 },
+      ],
+    });
+  });
+
+  it("returns zero-filled Usage Value buckets for day (7), week (8) and month (6) using snapshot or item unit_cost", async () => {
+    const itemId = await insertItem("Arabica Beans", { stock: 20, unitCost: 300000 });
+
+    // Today: 1.5 kg * snapshot 320,000 = 480,000; plus 0.5 kg with NULL snapshot -> fallback 300,000 = 150,000 => 630,000
+    await pool.query(
+      `INSERT INTO stock_movements
+         (item_id, created_by, movement_type, reason, quantity_delta, stock_before, stock_after, unit_cost_at_time, created_at)
+       VALUES ($1, $2, 'OUT', 'DAILY_USAGE', -1.5, 20, 18.5, 320000, CURRENT_DATE + INTERVAL '10 hours')`,
+      [itemId, ownerId]
+    );
+    await insertMovement(itemId, -0.5, { daysAgo: 0, type: "OUT" });
+
+    // 6 days ago: 2 kg * fallback 300,000 = 600,000
+    await insertMovement(itemId, -2, { daysAgo: 6, type: "OUT" });
+
+    // Excluded: IN movement and ADJUST movement
+    await insertMovement(itemId, 10, { daysAgo: 0, type: "IN" });
+    await insertMovement(itemId, -1, { daysAgo: 1, type: "ADJUST" });
+
+    const dayData = await getData("usage-value?granularity=day", "OWNER");
+    expect(dayData.granularity).toBe("day");
+    expect(dayData.buckets).toHaveLength(7);
+    expect(dayData.buckets.map((b) => b.totalValue)).toEqual([600000, 0, 0, 0, 0, 0, 630000]);
+    expect(dayData.totalValue).toBe(1230000);
+    expect(dayData.averageValue).toBe(175714.29);
+
+    const weekData = await getData("usage-value?granularity=week", "OWNER");
+    expect(weekData.granularity).toBe("week");
+    expect(weekData.buckets).toHaveLength(8);
+    expect(weekData.buckets.every((b) => /^W\d{2}$/.test(b.label))).toBe(true);
+    expect(weekData.totalValue).toBe(1230000);
+
+    const monthData = await getData("usage-value?granularity=month", "OWNER");
+    expect(monthData.granularity).toBe("month");
+    expect(monthData.buckets).toHaveLength(6);
+    expect(monthData.buckets.every((b) => /^\d{2}\/\d{4}$/.test(b.label))).toBe(true);
+    expect(monthData.totalValue).toBe(1230000);
+  });
+
+  it("counts Staff stock-status accurately and omits all financial/cost fields", async () => {
+    await insertItem("Healthy 1", { stock: 10, reorderLevel: 3, unitCost: 200000 });
+    await insertItem("Healthy 2", { stock: 5, reorderLevel: 3, unitCost: 100000 });
+    await insertItem("Low 1", { stock: 3, reorderLevel: 3, unitCost: 150000 });
+    await insertItem("Out 1", { stock: 0, reorderLevel: 4, unitCost: 500000 });
+    const deletedId = await insertItem("Deleted Out", { stock: 0, reorderLevel: 4, unitCost: 900000 });
+    await softDelete(deletedId);
+
+    const data = await getData("stock-status", "STAFF");
+    expect(data).toEqual({
+      totalItems: 4,
+      statuses: [
+        { status: "OK", label: "In Stock", count: 2 },
+        { status: "LOW", label: "Low Stock", count: 1 },
+        { status: "OUT", label: "Out of Stock", count: 1 },
+      ],
+    });
+    expect(JSON.stringify(data)).not.toMatch(/unitCost|unit_cost|totalValue|total_value|currency|VNĐ/i);
+  });
+
+  it("returns Staff restock-items with native units and strictly omits all financial/cost fields", async () => {
+    const litreId = await insertReturningId("INSERT INTO units (code, name) VALUES ('L', 'Litre')");
+    await insertItem("Healthy Beans", { stock: 12, reorderLevel: 4, unitCost: 320000 });
+    await insertItem("Out Beans", { stock: 0, reorderLevel: 4, unitCost: 320000 });
+    await insertReturningId(
+      `INSERT INTO inventory_items
+         (category_id, unit_id, sku, name, current_stock, reorder_level, unit_cost)
+       VALUES ($1, $2, 'DA-MLK', 'Fresh Milk', 2, 8, 38000)`,
+      [categoryId, litreId]
+    );
+
+    const data = await getData("restock-items", "STAFF");
+    expect(data.items).toHaveLength(2);
+    expect(data.items.map((i) => [i.name, i.currentStock, i.reorderLevel, i.unitCode, i.stockStatus])).toEqual([
+      ["Out Beans", 0, 4, "kg", "OUT"],
+      ["Fresh Milk", 2, 8, "L", "LOW"],
+    ]);
+    expect(JSON.stringify(data)).not.toMatch(/unitCost|unit_cost|totalValue|total_value|currency|VNĐ/i);
   });
 });

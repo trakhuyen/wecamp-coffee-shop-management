@@ -22,3 +22,15 @@ export function optionalAuth(req, res, next) {
   req.user = { id: payload.sub, role: payload.role };
   next();
 }
+
+// Requires authentication and restricts access to the given role(s); throws 403 FORBIDDEN otherwise.
+export function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    requireAuth(req, res, () => {
+      if (!req.user || !allowedRoles.includes(req.user.role)) {
+        throw new ApiError(403, "FORBIDDEN", "Insufficient permissions");
+      }
+      next();
+    });
+  };
+}
