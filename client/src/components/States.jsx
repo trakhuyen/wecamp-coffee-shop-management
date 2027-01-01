@@ -39,7 +39,7 @@ export function ErrorState({ error, onRetry }) {
 /** White rounded card used for every panel in the Figma screens. */
 export function Card({ as: Tag = 'section', className = '', children, ...rest }) {
   return (
-    <Tag className={`rounded-3xl bg-white shadow-[0_2px_12px_rgba(90,22,27,0.05)] ${className}`} {...rest}>
+    <Tag className={`rounded-3xl bg-white shadow-card ${className}`} {...rest}>
       {children}
     </Tag>
   );

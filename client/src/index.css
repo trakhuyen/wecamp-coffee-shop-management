@@ -2,7 +2,9 @@
 
 /* Design tokens taken from the Figma file "FreshBrew – UI Wireframes (v0.1)". */
 @theme {
-  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-sans);
+  --shadow-card: 0 1px 4px rgb(30 41 59 / 4%);
 
   /* Maroon brand (sidebar, primary buttons, hero card) */
   --color-brand-50: #fbf1f0;
@@ -12,11 +14,11 @@
   --color-brand-700: #6e1d23;
   --color-brand-800: #5a161b;
 
-  /* Cream background + borders */
-  --color-cream-50: #fdfaf5;
-  --color-cream-100: #f8f1e7;
-  --color-cream-200: #efe3d2;
-  --color-cream-300: #e4d4be;
+  /* Neutral surfaces and borders. Keep the existing utility names for shared callers. */
+  --color-cream-50: #f9fafb;
+  --color-cream-100: #f4f5f7;
+  --color-cream-200: #e9ebef;
+  --color-cream-300: #dce0e6;
 
   /* Text */
   --color-ink-900: #2a1a17;
@@ -38,5 +40,46 @@
 @layer base {
   body {
     @apply bg-cream-100 font-sans text-ink-900 antialiased;
+  }
+
+  :where(button, a[href], [role="button"]):focus-visible {
+    outline: 2px solid var(--color-brand-800);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px white;
+  }
+
+  /* Keep keyboard focus inside the scrollable navigation. */
+  nav a:focus-visible {
+    outline-color: currentColor;
+    outline-offset: -4px;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    :where(button:enabled, a[href], [role="button"]):not([aria-disabled="true"]):hover {
+      filter: brightness(0.9);
+    }
+  }
+}
+
+@layer utilities {
+  @media (hover: hover) {
+    :is(button:enabled, a[href]).hover\:underline:hover {
+      color: var(--color-brand-500);
+    }
+  }
+
+  /* Use one physical pixel on 2x displays. */
+  .border:is(.border-cream-200, .border-cream-300) {
+    border-width: 0.5px;
+  }
+
+  .border-t.border-cream-200 {
+    border-top-width: 0.5px;
+  }
+
+  .border-b.border-cream-200,
+  .divide-y.divide-cream-200 > :not(:last-child) {
+    border-bottom-width: 0.5px;
   }
 }
