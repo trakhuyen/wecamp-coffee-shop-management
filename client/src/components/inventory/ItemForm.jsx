@@ -74,7 +74,7 @@ export default function ItemForm({ open, item, onClose, onSubmit }) {
     setErrors({});
     setTouched({});
     setFormError('');
-    getLookups()
+    getLookups({ refresh: true })
       .then((lk) => setLookups({ ...lk, loading: false, error: null }))
       .catch((error) => setLookups({ categories: [], units: [], suppliers: [], loading: false, error }));
   }, [open, item]);

@@ -117,12 +117,12 @@ export function sanitizeSelectValue(
   { loaded = true, getOptionId = (option) => option?.id ?? option?._id } = {},
 ) {
   if (value === null || value === undefined || value === '') return '';
-  if (!loaded || !Array.isArray(options)) return String(value);
+  if (!loaded || !Array.isArray(options)) return value;
   const exists = options.some((option) => {
     const id = getOptionId(option);
     return id !== null && id !== undefined && String(id) === String(value);
   });
-  return exists ? String(value) : '';
+  return exists ? value : '';
 }
 
 function mergeDraftWithInitial(initialValues, savedDraft, omitFields = []) {
@@ -222,9 +222,13 @@ export default function useFormDraft({
   useEffect(() => {
     if (!active) {
       flushPendingWrite();
+      const wasHydrated = hydratedKeyRef.current !== null;
       hydratedKeyRef.current = null;
       awaitingHydratedCommitJsonRef.current = null;
       setIsRestored(false);
+      if (!open && wasHydrated && initialValuesRef.current !== undefined) {
+        setValuesRef.current(initialValuesRef.current);
+      }
       return;
     }
 
@@ -266,7 +270,7 @@ export default function useFormDraft({
 
     setValuesRef.current(nextValues);
     setIsRestored(restored);
-  }, [active, storageKey, flushPendingWrite]);
+  }, [active, open, storageKey, flushPendingWrite]);
 
   // Debounced auto-save after hydration has committed.
   useEffect(() => {
