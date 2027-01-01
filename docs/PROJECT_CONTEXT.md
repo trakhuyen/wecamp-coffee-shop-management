@@ -15,8 +15,9 @@
 - **Strict MVP Scope (Phase 1 — 6 Core Tables ONLY):**
   - **IN SCOPE:** `users`, `categories`, `suppliers`, `units`, `inventory_items`, `stock_movements`.
   - **OUT OF SCOPE (DO NOT generate tables, routes, or code for):**
-    - `products`, `product_variants`, `recipe_versions`, `recipe_lines` (Phase 2 scalability ERD only — do not implement).
+    - `products`, `product_variants`, `recipe_versions` (Phase 2 scalability ERD only — do not implement).
     - POS integration, automatic deduction from sales, multi-branch, multi-currency, payment/supplier ordering, AI features, cloud deployment, CSV export (unless explicitly requested after Must-Haves are done).
+  - **Stage 2 added after the MVP (#68):** `recipes` + `recipe_lines` (`002_add_recipes.sql`). Preparing a recipe writes ordinary `OUT` / `DAILY_USAGE` movements, so the 6 core tables are unchanged. Still out of scope: recipe versions, sub-recipes, automatic deduction from POS sales.
   - **Authentication (Phase 1):**
     - Login and current-user endpoints (`POST /api/v1/auth/login`, `GET /api/v1/auth/me`) use bcrypt password verification and JWT authentication (issue #32, PR #33).
     - Seed **1 default `OWNER` and 1 `STAFF` user** in `users` with bcrypt password hashes. Demo credentials are documented in `README.md`.
@@ -52,9 +53,11 @@ wecamp-coffee-shop-management/
 │   ├── .env.example                    # PORT=5000, DATABASE_URL=...
 │   ├── database/
 │   │   ├── migrations/
-│   │   │   └── 001_init_core_schema.sql
+│   │   │   ├── 001_init_core_schema.sql
+│   │   │   └── 002_add_recipes.sql      # Stage 2: recipes, recipe_lines
 │   │   └── seeds/
-│   │       └── 001_dev_seed.sql
+│   │       ├── 001_dev_seed.sql
+│   │       └── 002_recipes_seed.sql
 │   ├── src/
 │   │   ├── app.js                      # Express app setup: cors, json, /api/v1, 404, errorHandler
 │   │   ├── server.js                   # Entrypoint (listens on env.port)
@@ -284,6 +287,14 @@ Follow a strict layer separation, one folder per layer, files named `<feature>.<
   - `GET /api/v1/dashboard/usage-stats` — Nice-to-Have: Query `days=7|30` (default `7`, today included), otherwise `400`. Counts `OUT` movements only and returns `{ days, dailyUsage, topUsedItems }`.
     - `dailyUsage`: one `{ date, totalQuantity, movementCount }` per day, oldest first; days without usage are `0`. Quantities of different units are added together, and usage of soft-deleted items is kept.
     - `topUsedItems`: up to 5 active items by total quantity, `{ itemId, itemName, itemSku, unitCode, totalUsed, movementCount }`.
+
+- **Recipes (stage 2, #68)**
+  - `GET /api/v1/recipes` — Active recipes sorted by `name`. Each has `lines` (`itemId`, `itemName`, `unitCode`, `quantity` per serving, `currentStock`, `stockStatus`, `available`), `costPerServing` (`SUM(quantity * unit_cost)`, 2 decimals) and `maxServings` (whole servings current stock covers; `0` if an ingredient is empty or deleted).
+  - `GET /api/v1/recipes/:id` — One recipe, same shape. `404` if unknown or soft-deleted.
+  - `POST /api/v1/recipes` — `name`, optional `description`, `imageUrl`, `lines` (1–30 of `{ itemId, quantity }`, `quantity > 0` with up to 3 decimals, each item once). Returns `201`. `409 DUPLICATE_RECIPE` for an active recipe with the same name (case-insensitive), `404` for an unknown ingredient.
+  - `PUT /api/v1/recipes/:id` — Any of `name`, `description`, `imageUrl`, `lines` (replaces all lines).
+  - `DELETE /api/v1/recipes/:id` — Soft delete. Past movements are kept.
+  - `POST /api/v1/recipes/:id/prepare` — `servings` (integer 1–1000), optional `note`. In one transaction: locks every ingredient (`FOR UPDATE`, in id order), checks all of them first, then writes one `OUT` / `DAILY_USAGE` movement per ingredient (`quantity * servings`) with note `<recipe> x <servings>`. Returns `201` with `{ recipe, servings, movements, alerts, alertTriggered }`. `400 INSUFFICIENT_STOCK` (nothing is deducted) lists every short ingredient.
 
 ### Standardized JSON Response Envelope
 - **Success (`200 OK`, `201 Created`):**

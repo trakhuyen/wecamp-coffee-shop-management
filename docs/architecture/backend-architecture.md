@@ -40,7 +40,7 @@ server/src/
 | Service | `services/*.service.js` | Quy tắc nghiệp vụ, mở transaction, ném `ApiError`, map `snake_case` → `camelCase` | SQL |
 | Repository | `repositories/*.repository.js` | SQL parameterized qua `config/db.js`, trả dòng DB thô | Ném `ApiError`, biết về HTTP |
 
-Feature hiện có: `auth`, `dashboard`, `health`, `item`, `master` (categories, units, suppliers), `movement`. Mỗi feature có một file ở mỗi tầng, cùng tên gốc, ví dụ `item.routes.js` → `item.controller.js` → `item.service.js` → `item.repository.js`.
+Feature hiện có: `auth`, `dashboard`, `health`, `item`, `master` (categories, units, suppliers), `movement`, `recipe` (stage 2, #68). Mỗi feature có một file ở mỗi tầng, cùng tên gốc, ví dụ `item.routes.js` → `item.controller.js` → `item.service.js` → `item.repository.js`.
 
 Express 5 tự chuyển lỗi của hàm `async` xuống `errorHandler`, nên controller không cần `try/catch`.
 

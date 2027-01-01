@@ -113,7 +113,7 @@ async function resolveSupplierId(client, { movementType, supplierId }, defaultSu
   return null;
 }
 
-async function resolveCreatedBy(client, userId) {
+export async function resolveCreatedBy(client, userId) {
   if (!userId) {
     const ownerId = await findDefaultOwnerId(client);
     if (!ownerId) {
