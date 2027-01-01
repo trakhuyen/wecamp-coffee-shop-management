@@ -3,10 +3,83 @@
 // same error codes, and returns { data, meta } like the real envelope.
 // Data is kept in localStorage. Reset: localStorage.removeItem('freshbrew-mock-v3') then refresh.
 import { computeStatus } from '../../utils/stock';
-import { ApiError } from '../client';
+import { AUTH_TOKEN_KEY, ApiError } from '../client';
 
 const STORAGE_KEY = 'freshbrew-mock-v3';
 const localDay = (d) => new Date(d).toLocaleDateString('en-CA'); // YYYY-MM-DD in the browser's timezone
+const pad2 = (n) => String(n).padStart(2, '0');
+const round2 = (n) => Math.round(n * 100) / 100;
+
+function requireMockRole(role) {
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+  if (!token) throw new ApiError('Missing bearer token', 401, 'UNAUTHORIZED');
+  const expected = `mock-jwt-${role.toLowerCase()}`;
+  if (token !== expected) throw new ApiError('Insufficient permissions', 403, 'FORBIDDEN');
+}
+
+function isoWeekNumber(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function startOfWeek(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = d.getDay() || 7; // Monday = 1 .. Sunday = 7
+  d.setDate(d.getDate() - (day - 1));
+  return d;
+}
+
+function buildUsageBuckets(granularity) {
+  const today = new Date();
+  const buckets = [];
+  if (granularity === 'day') {
+    for (let i = 6; i >= 0; i--) {
+      const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+      buckets.push({
+        periodStart: localDay(start),
+        startKey: localDay(start),
+        endKey: localDay(end),
+        label: `${pad2(start.getDate())}/${pad2(start.getMonth() + 1)}`,
+        totalValue: 0,
+        movementCount: 0,
+      });
+    }
+  } else if (granularity === 'week') {
+    const thisMonday = startOfWeek(today);
+    for (let i = 7; i >= 0; i--) {
+      const start = new Date(thisMonday.getFullYear(), thisMonday.getMonth(), thisMonday.getDate() - i * 7);
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+      buckets.push({
+        periodStart: localDay(start),
+        startKey: localDay(start),
+        endKey: localDay(end),
+        label: `W${pad2(isoWeekNumber(start))}`,
+        totalValue: 0,
+        movementCount: 0,
+      });
+    }
+  } else if (granularity === 'month') {
+    for (let i = 5; i >= 0; i--) {
+      const start = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+      buckets.push({
+        periodStart: localDay(start),
+        startKey: localDay(start),
+        endKey: localDay(end),
+        label: `${pad2(start.getMonth() + 1)}/${start.getFullYear()}`,
+        totalValue: 0,
+        movementCount: 0,
+      });
+    }
+  } else {
+    throw new ApiError('Invalid granularity', 400, 'VALIDATION_ERROR');
+  }
+  return buckets;
+}
 const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const round3 = (n) => Math.round(n * 1000) / 1000;
@@ -338,5 +411,119 @@ export const mockDb = {
       // Ranked by number of stock-out records: quantities can't be compared across units (kg vs pcs).
       topItems: Object.values(totals).sort((a, b) => b.count - a.count || b.totalUsed - a.totalUsed).slice(0, 5),
     });
+  },
+
+  // GET /dashboard/stock-value (OWNER only)
+  async getStockValue() {
+    await delay();
+    requireMockRole('OWNER');
+    const byCategory = new Map();
+    active().forEach((it) => {
+      const cat = CATEGORIES.find((c) => c.id === it.categoryId);
+      const prev = byCategory.get(it.categoryId) ?? {
+        categoryId: it.categoryId,
+        categoryName: cat?.name ?? 'Uncategorized',
+        itemCount: 0,
+        rawValue: 0,
+      };
+      prev.itemCount += 1;
+      prev.rawValue += (Number(it.currentStock) || 0) * (Number(it.unitCost) || 0);
+      byCategory.set(it.categoryId, prev);
+    });
+    const categories = Array.from(byCategory.values())
+      .map(({ categoryId, categoryName, itemCount, rawValue }) => ({
+        categoryId,
+        categoryName,
+        itemCount,
+        totalValue: round2(rawValue),
+      }))
+      .sort((a, b) => b.totalValue - a.totalValue || a.categoryName.localeCompare(b.categoryName));
+    const totalValue = round2(categories.reduce((sum, c) => sum + c.totalValue, 0));
+    return ok({ totalValue, categories });
+  },
+
+  // GET /dashboard/usage-value?granularity=day|week|month (OWNER only)
+  async getUsageValue({ granularity = 'day' } = {}) {
+    await delay();
+    requireMockRole('OWNER');
+    const buckets = buildUsageBuckets(granularity);
+    const itemCostById = new Map(items.map((it) => [it.id, Number(it.unitCost) || 0]));
+
+    movements.forEach((m) => {
+      if (m.movementType !== 'OUT') return;
+      const dayKey = localDay(m.createdAt);
+      const bucket = buckets.find((b) => dayKey >= b.startKey && dayKey < b.endKey);
+      if (!bucket) return;
+      const cost = m.unitCostAtTime != null ? Number(m.unitCostAtTime) : (itemCostById.get(m.itemId) ?? 0);
+      bucket.totalValue = round2(bucket.totalValue + Math.abs(Number(m.quantityDelta) || 0) * cost);
+      bucket.movementCount += 1;
+    });
+
+    const formattedBuckets = buckets.map(({ periodStart, label, totalValue, movementCount }) => ({
+      periodStart,
+      label,
+      totalValue,
+      movementCount,
+    }));
+    const totalValue = round2(formattedBuckets.reduce((sum, b) => sum + b.totalValue, 0));
+    const averageValue = formattedBuckets.length ? round2(totalValue / formattedBuckets.length) : 0;
+
+    return ok({ granularity, totalValue, averageValue, buckets: formattedBuckets });
+  },
+
+  // GET /dashboard/stock-status (Staff & Operations, no financial fields)
+  async getStockStatus() {
+    await delay();
+    const rows = active().map(withStatus);
+    const inStock = rows.filter((r) => r.stockStatus === 'OK').length;
+    const lowStock = rows.filter((r) => r.stockStatus === 'LOW').length;
+    const outOfStock = rows.filter((r) => r.stockStatus === 'OUT').length;
+    return ok({
+      totalItems: rows.length,
+      statuses: [
+        { status: 'OK', label: 'In Stock', count: inStock },
+        { status: 'LOW', label: 'Low Stock', count: lowStock },
+        { status: 'OUT', label: 'Out of Stock', count: outOfStock },
+      ],
+    });
+  },
+
+  // GET /dashboard/restock-items (Staff & Operations, no financial fields)
+  async getRestockItems() {
+    await delay();
+    const rank = { OUT: 0, LOW: 1, OK: 2 };
+    const restockRows = active()
+      .map(withStatus)
+      .filter((r) => r.stockStatus !== 'OK')
+      .sort(
+        (a, b) =>
+          rank[a.stockStatus] - rank[b.stockStatus] ||
+          (a.reorderLevel > 0 ? a.currentStock / a.reorderLevel : 0) -
+            (b.reorderLevel > 0 ? b.currentStock / b.reorderLevel : 0) ||
+          a.currentStock - b.currentStock ||
+          a.name.localeCompare(b.name)
+      )
+      .slice(0, 7)
+      .map((r) => {
+        const currentStock = Number(r.currentStock) || 0;
+        const reorderLevel = Number(r.reorderLevel) || 0;
+        const unit = UNITS.find((u) => u.id === r.unitId);
+        const cat = CATEGORIES.find((c) => c.id === r.categoryId);
+        return {
+          itemId: r.id,
+          sku: r.sku,
+          name: r.name,
+          categoryName: cat?.name ?? 'Uncategorized',
+          unitCode: unit?.code ?? '',
+          unitName: unit?.name ?? unit?.code ?? '',
+          currentStock,
+          reorderLevel,
+          shortageQuantity: round3(Math.max(0, reorderLevel - currentStock)),
+          stockRatioPercent:
+            currentStock <= 0 ? 0 : reorderLevel > 0 ? Math.round((currentStock / reorderLevel) * 100) : 0,
+          stockStatus: r.stockStatus,
+        };
+      });
+    return ok({ items: restockRows });
   },
 };

@@ -47,3 +47,95 @@ export async function getUsageStats(days = 7) {
     })),
   };
 }
+
+/**
+ * GET /api/v1/dashboard/stock-value (OWNER only)
+ * -> { totalValue, categories: [{ categoryId, categoryName, itemCount, totalValue }] }
+ */
+export async function getStockValue() {
+  const { data } = USE_MOCK ? await mockDb.getStockValue() : await http('GET', '/dashboard/stock-value');
+  const categories = (data?.categories ?? []).map((c) => ({
+    categoryId: c.categoryId ?? c.id ?? c.categoryName,
+    categoryName: String(c.categoryName ?? 'Uncategorized'),
+    itemCount: Math.max(0, Number(c.itemCount ?? 0) || 0),
+    totalValue: Math.max(0, Number(c.totalValue ?? 0) || 0),
+  }));
+  const totalValue =
+    data?.totalValue != null
+      ? Math.max(0, Number(data.totalValue) || 0)
+      : Number(categories.reduce((sum, c) => sum + c.totalValue, 0).toFixed(2));
+  return { totalValue, categories };
+}
+
+/**
+ * GET /api/v1/dashboard/usage-value?granularity=day|week|month (OWNER only)
+ * -> { granularity, totalValue, averageValue, buckets: [{ periodStart, label, totalValue, movementCount }] }
+ */
+export async function getUsageValue(granularity = 'day') {
+  const { data } = USE_MOCK
+    ? await mockDb.getUsageValue({ granularity })
+    : await http('GET', '/dashboard/usage-value', { params: { granularity } });
+  const buckets = (data?.buckets ?? []).map((b) => ({
+    periodStart: String(b.periodStart ?? ''),
+    label: String(b.label ?? ''),
+    totalValue: Math.max(0, Number(b.totalValue ?? 0) || 0),
+    movementCount: Math.max(0, Number(b.movementCount ?? 0) || 0),
+  }));
+  const totalValue =
+    data?.totalValue != null
+      ? Math.max(0, Number(data.totalValue) || 0)
+      : Number(buckets.reduce((sum, b) => sum + b.totalValue, 0).toFixed(2));
+  const averageValue =
+    data?.averageValue != null
+      ? Math.max(0, Number(data.averageValue) || 0)
+      : buckets.length
+        ? Number((totalValue / buckets.length).toFixed(2))
+        : 0;
+  return {
+    granularity: data?.granularity ?? granularity,
+    totalValue,
+    averageValue,
+    buckets,
+  };
+}
+
+/**
+ * GET /api/v1/dashboard/stock-status (Staff & Operations, no financial fields)
+ * -> { totalItems, statuses: [{ status, label, count }] }
+ */
+export async function getStockStatus() {
+  const { data } = USE_MOCK ? await mockDb.getStockStatus() : await http('GET', '/dashboard/stock-status');
+  const statuses = (data?.statuses ?? []).map((s) => ({
+    status: String(s.status ?? ''),
+    label: String(s.label ?? s.status ?? ''),
+    count: Math.max(0, Number(s.count ?? 0) || 0),
+  }));
+  const totalItems =
+    data?.totalItems != null
+      ? Math.max(0, Number(data.totalItems) || 0)
+      : statuses.reduce((sum, s) => sum + s.count, 0);
+  return { totalItems, statuses };
+}
+
+/**
+ * GET /api/v1/dashboard/restock-items (Staff & Operations, no financial fields)
+ * -> { items: [{ itemId, sku, name, categoryName, unitCode, unitName, currentStock, reorderLevel, shortageQuantity, stockRatioPercent, stockStatus }] }
+ */
+export async function getRestockItems() {
+  const { data } = USE_MOCK ? await mockDb.getRestockItems() : await http('GET', '/dashboard/restock-items');
+  return {
+    items: (data?.items ?? []).map((i) => ({
+      itemId: i.itemId ?? i.id,
+      sku: String(i.sku ?? ''),
+      name: String(i.name ?? ''),
+      categoryName: String(i.categoryName ?? ''),
+      unitCode: String(i.unitCode ?? ''),
+      unitName: String(i.unitName ?? i.unitCode ?? ''),
+      currentStock: Math.max(0, Number(i.currentStock ?? 0) || 0),
+      reorderLevel: Math.max(0, Number(i.reorderLevel ?? 0) || 0),
+      shortageQuantity: Math.max(0, Number(i.shortageQuantity ?? 0) || 0),
+      stockRatioPercent: Math.max(0, Number(i.stockRatioPercent ?? 0) || 0),
+      stockStatus: String(i.stockStatus ?? 'LOW'),
+    })),
+  };
+}
