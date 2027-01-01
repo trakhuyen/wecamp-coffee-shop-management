@@ -1,8 +1,11 @@
 @import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans";
 
 @theme {
-  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
   --font-mono: var(--font-sans);
+  --font-weight-medium: 475;
+  --font-weight-semibold: 550;
   --shadow-card: 0 1px 3px rgb(30 41 59 / 4%);
   --radius-3xl: 1rem;
   --radius-xl: 0.625rem;
@@ -58,6 +61,11 @@
 
   h1 {
     letter-spacing: -0.025em;
+  }
+
+  /* Keep screen-reader labels inside the scrollable table. */
+  th:has(> .sr-only) {
+    position: relative;
   }
 }
 
