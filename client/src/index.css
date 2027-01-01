@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
-/* Design tokens taken from the Figma file "FreshBrew – UI Wireframes (v0.1)". */
 @theme {
   --font-sans: "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-sans);
-  --shadow-card: 0 1px 4px rgb(30 41 59 / 4%);
+  --shadow-card: 0 1px 3px rgb(30 41 59 / 4%);
+  --radius-3xl: 1rem;
+  --radius-xl: 0.625rem;
 
   /* Maroon brand (sidebar, primary buttons, hero card) */
   --color-brand-50: #fbf1f0;
@@ -15,16 +16,16 @@
   --color-brand-800: #5a161b;
 
   /* Neutral surfaces and borders. Keep the existing utility names for shared callers. */
-  --color-cream-50: #f9fafb;
-  --color-cream-100: #f4f5f7;
-  --color-cream-200: #e9ebef;
-  --color-cream-300: #dce0e6;
+  --color-cream-50: #f6f8fa;
+  --color-cream-100: #edf0f4;
+  --color-cream-200: #edf0f3;
+  --color-cream-300: #dfe4ea;
 
   /* Text */
-  --color-ink-900: #2a1a17;
-  --color-ink-700: #4a3833;
-  --color-ink-500: #7d6c66;
-  --color-ink-400: #a3948e;
+  --color-ink-900: #192331;
+  --color-ink-700: #364152;
+  --color-ink-500: #586475;
+  --color-ink-400: #778396;
 
   /* Pastel tones used by cards and badges */
   --color-ok-bg: #e2efe5;
@@ -55,17 +56,32 @@
     box-shadow: none;
   }
 
-  @media (hover: hover) {
-    :where(button:enabled, a[href], [role="button"]):not([aria-disabled="true"]):hover {
-      filter: brightness(0.9);
-    }
+  h1 {
+    letter-spacing: -0.025em;
   }
 }
 
 @layer utilities {
   @media (hover: hover) {
-    :is(button:enabled, a[href]).hover\:underline:hover {
+    :is(button:enabled, a[href]):hover {
+      cursor: pointer;
+    }
+
+    :is(button:enabled, a[href]).hover\:underline:hover,
+    th button:enabled:hover {
       color: var(--color-brand-500);
+      text-decoration: underline;
+    }
+
+    :is(button:enabled, a[href]):is(.bg-white, .bg-cream-50, .bg-cream-100, .bg-brand-50):hover,
+    button[role="radio"]:enabled:hover,
+    button[aria-pressed]:enabled:hover {
+      background-color: var(--color-brand-100);
+      color: var(--color-brand-800);
+    }
+
+    a[href].rounded-3xl:hover {
+      filter: brightness(0.94);
     }
   }
 

@@ -1,12 +1,12 @@
 import Icon from './Icon';
 
 const VARIANTS = {
-  primary: 'bg-brand-700 text-white enabled:hover:bg-brand-800',
-  secondary: 'bg-white text-ink-900 border border-cream-300 enabled:hover:bg-cream-100',
-  ghost: 'text-ink-900 enabled:hover:bg-cream-200/60',
-  link: 'text-brand-700 enabled:hover:text-brand-800 enabled:hover:underline',
-  danger: 'bg-out-bg text-out-fg enabled:hover:bg-brand-100',
-  light: 'bg-cream-50 text-brand-800 enabled:hover:bg-white',
+  primary: 'bg-brand-700 text-white enabled:hover:bg-brand-500',
+  secondary: 'bg-white text-ink-900 border border-cream-300 enabled:hover:border-brand-500',
+  ghost: 'text-ink-900 enabled:hover:bg-brand-50 enabled:hover:text-brand-700',
+  link: 'text-brand-700 enabled:hover:bg-brand-50 enabled:hover:underline',
+  danger: 'bg-out-bg text-out-fg enabled:hover:bg-out-fg enabled:hover:text-white',
+  light: 'bg-cream-50 text-brand-800',
 };
 const SIZES = {
   sm: 'h-8 px-3 text-xs',
@@ -38,7 +38,7 @@ export function IconButton({ icon, label, className = '', ...rest }) {
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-700 transition enabled:hover:bg-cream-200/70 enabled:hover:text-brand-700 ${className}`}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-700 transition enabled:hover:bg-brand-100 enabled:hover:text-brand-700 ${className}`}
       {...rest}
     >
       <Icon name={icon} size={18} />
