@@ -2,12 +2,14 @@
 // This minimal version only exists so the demo flow (stock out -> LOW alert -> stock in) works
 // from the Inventory, Item detail and Dashboard pages. When #8 is merged, keep the same props
 // (open, item, initialType, onClose, onSubmit) or swap the import in useItemActions.jsx.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Modal from '../Modal';
 import Button from '../Button';
+import DraftBanner from '../DraftBanner';
 import FormField, { inputClass, selectClass } from '../FormField';
 import StatusBadge from '../StatusBadge';
 import { getLookups } from '../../api/masterData';
+import useFormDraft, { sanitizeSelectValue } from '../../hooks/useFormDraft';
 import {
   MOVEMENT_LABEL,
   MOVEMENT_REASONS,
@@ -21,6 +23,27 @@ function getSupplierId(supplier) {
   return supplier?.id ?? supplier?._id;
 }
 
+function buildInitialMovementValues(item, initialType = 'IN') {
+  const safeType = MOVEMENT_TYPES.includes(initialType) ? initialType : 'IN';
+  const rawSupplierId = item?.supplierId ?? item?.defaultSupplierId;
+
+  return {
+    type: safeType,
+    quantity: '',
+    actualCounted: '',
+    reason: MOVEMENT_REASONS[safeType]?.[0] ?? '',
+    note: '',
+    supplierId:
+      rawSupplierId !== undefined && rawSupplierId !== null && rawSupplierId !== ''
+        ? String(rawSupplierId)
+        : '',
+    unitCost:
+      item?.unitCost !== undefined && item?.unitCost !== null
+        ? String(item.unitCost)
+        : '',
+  };
+}
+
 export default function StockMovementDialog({
   open,
   item,
@@ -28,61 +51,59 @@ export default function StockMovementDialog({
   onClose,
   onSubmit,
 }) {
-  const [type, setType] = useState(initialType);
+  const initialValues = useMemo(
+    () => buildInitialMovementValues(item, initialType),
+    [item, initialType],
+  );
 
-  const [quantity, setQuantity] = useState('');
-  const [actualCounted, setActualCounted] = useState('');
-
-  const [reason, setReason] = useState('');
-  const [note, setNote] = useState('');
-
-  const [supplierId, setSupplierId] = useState('');
-  const [unitCost, setUnitCost] = useState('');
-  const [suppliers, setSuppliers] = useState([]);
+  const [values, setValues] = useState(initialValues);
+  const [supplierLookup, setSupplierLookup] = useState({
+    rows: [],
+    loaded: false,
+  });
 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const dialogActive = Boolean(open && item);
+
+  const { isRestored, clearDraft, discardDraft } = useFormDraft({
+    formType: 'stock-movement',
+    id: item?.id ?? 'new',
+    open: dialogActive,
+    isReady: dialogActive,
+    initialValues,
+    values,
+    setValues,
+    onReset: () => setError(''),
+  });
+
   useEffect(() => {
     if (!open || !item) return;
-
-    setType(initialType);
-
-    setQuantity('');
-    setActualCounted('');
-
-    setReason(MOVEMENT_REASONS[initialType]?.[0] ?? '');
-    setNote('');
-
-    setSupplierId(
-      item.supplierId !== undefined && item.supplierId !== null
-        ? String(item.supplierId)
-        : '',
-    );
-
-    setUnitCost(
-      item.unitCost !== undefined && item.unitCost !== null
-        ? String(item.unitCost)
-        : '',
-    );
-
     setError('');
   }, [open, item, initialType]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
 
     let active = true;
+    setSupplierLookup((prev) => ({ ...prev, loaded: false }));
 
     getLookups({ refresh: true })
       .then((lookups) => {
         if (active) {
-          setSuppliers(lookups?.suppliers ?? []);
+          setSupplierLookup({
+            rows: lookups?.suppliers ?? [],
+            loaded: true,
+          });
         }
       })
       .catch(() => {
         if (active) {
-          setSuppliers([]);
+          setSupplierLookup({
+            rows: [],
+            loaded: true,
+          });
         }
       });
 
@@ -91,7 +112,29 @@ export default function StockMovementDialog({
     };
   }, [open]);
 
+  // Clear restored supplierId if that supplier was deleted in another tab.
+  useEffect(() => {
+    if (!dialogActive || !supplierLookup.loaded) return;
+    setValues((current) => {
+      const nextSupplierId = sanitizeSelectValue(
+        current.supplierId,
+        supplierLookup.rows,
+        { loaded: true, getOptionId: getSupplierId },
+      );
+      if (nextSupplierId === current.supplierId) return current;
+      return { ...current, supplierId: nextSupplierId };
+    });
+  }, [dialogActive, supplierLookup, values.supplierId]);
+
   if (!item) return null;
+
+  const suppliers = supplierLookup.rows;
+  const type = MOVEMENT_TYPES.includes(values.type) ? values.type : 'IN';
+  const { quantity, actualCounted, note, supplierId, unitCost } = values;
+  const availableReasons = MOVEMENT_REASONS[type] ?? [];
+  const reason = availableReasons.includes(values.reason)
+    ? values.reason
+    : (availableReasons[0] ?? '');
 
   const currentStock = Number(item.currentStock ?? 0);
   const reorderLevel = Number(item.reorderLevel ?? 0);
@@ -136,16 +179,27 @@ export default function StockMovementDialog({
       ? computeStatus(resultingStock, reorderLevel)
       : null;
 
+  const updateField = (field, nextValue) => {
+    setValues((current) => ({
+      ...current,
+      [field]: nextValue,
+    }));
+  };
+
   const handleTypeChange = (nextType) => {
-    setType(nextType);
-
-    setReason(
-      MOVEMENT_REASONS[nextType]?.[0] ?? '',
-    );
-
-    setQuantity('');
-    setActualCounted('');
+    setValues((current) => ({
+      ...current,
+      type: nextType,
+      reason: MOVEMENT_REASONS[nextType]?.[0] ?? '',
+      quantity: '',
+      actualCounted: '',
+    }));
     setError('');
+  };
+
+  const handleCancel = () => {
+    clearDraft();
+    onClose?.();
   };
 
   const validate = () => {
@@ -241,6 +295,7 @@ export default function StockMovementDialog({
             ? Number(unitCost)
             : undefined,
       });
+      clearDraft();
     } catch (err) {
       if (err?.code === 'INSUFFICIENT_STOCK') {
         setError(
@@ -289,7 +344,7 @@ export default function StockMovementDialog({
         <>
           <Button
             variant="link"
-            onClick={onClose}
+            onClick={handleCancel}
             disabled={saving}
           >
             Cancel
@@ -311,6 +366,11 @@ export default function StockMovementDialog({
         noValidate
         className="flex flex-col gap-4"
       >
+        <DraftBanner
+          visible={isRestored}
+          onDiscard={discardDraft}
+        />
+
         <div
           className="grid grid-cols-3 gap-1 rounded-xl bg-cream-100 p-1"
           role="radiogroup"
@@ -351,7 +411,7 @@ export default function StockMovementDialog({
                 step="any"
                 value={actualCounted}
                 onChange={(event) => {
-                  setActualCounted(event.target.value);
+                  updateField('actualCounted', event.target.value);
                   setError('');
                 }}
                 className={inputClass(false)}
@@ -371,7 +431,7 @@ export default function StockMovementDialog({
                 step="any"
                 value={quantity}
                 onChange={(event) => {
-                  setQuantity(event.target.value);
+                  updateField('quantity', event.target.value);
                   setError('');
                 }}
                 className={inputClass(false)}
@@ -389,7 +449,7 @@ export default function StockMovementDialog({
               id="mv-reason"
               value={reason}
               onChange={(event) =>
-                setReason(event.target.value)
+                updateField('reason', event.target.value)
               }
               className={selectClass(false)}
             >
@@ -418,7 +478,7 @@ export default function StockMovementDialog({
                 id="mv-supplier"
                 value={supplierId}
                 onChange={(event) =>
-                  setSupplierId(event.target.value)
+                  updateField('supplierId', event.target.value)
                 }
                 className={selectClass(false)}
               >
@@ -461,7 +521,7 @@ export default function StockMovementDialog({
                 step="any"
                 value={unitCost}
                 onChange={(event) => {
-                  setUnitCost(event.target.value);
+                  updateField('unitCost', event.target.value);
                   setError('');
                 }}
                 className={inputClass(false)}
@@ -480,7 +540,7 @@ export default function StockMovementDialog({
             id="mv-note"
             value={note}
             onChange={(event) =>
-              setNote(event.target.value)
+              updateField('note', event.target.value)
             }
             className={inputClass(false)}
             placeholder="Optional note"

@@ -1,12 +1,13 @@
 import { USE_MOCK, http } from './client';
 import { mockDb } from './mock/db';
+import { listSuppliers } from './suppliers';
 
 const call = (path, mockFn) => (USE_MOCK ? mockFn() : http('GET', path)).then((r) => r.data ?? []);
 
 // GET /api/v1/categories, /units, /suppliers (#3). Used for form dropdowns and filters.
 export const listCategories = () => call('/categories', mockDb.listCategories);
 export const listUnits = () => call('/units', mockDb.listUnits);
-export const listSuppliers = () => call('/suppliers', mockDb.listSuppliers);
+export { listSuppliers };
 
 // The three lists rarely change during a session, so they are loaded once and shared.
 let cache = null;

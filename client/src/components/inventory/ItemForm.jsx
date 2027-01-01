@@ -1,10 +1,12 @@
 // #7 Add / Edit item modal. Same form for both; Edit is prefilled and cannot change current stock.
 // Dropdowns are loaded from GET /api/v1/categories, /units, /suppliers.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Modal from '../Modal';
 import Button from '../Button';
+import DraftBanner from '../DraftBanner';
 import FormField, { inputClass, selectClass } from '../FormField';
 import { getLookups } from '../../api/masterData';
+import useFormDraft, { sanitizeSelectValue } from '../../hooks/useFormDraft';
 import validateItem from './validateItem';
 
 const EMPTY = { name: '', sku: '', categoryId: '', unitId: '', initialStock: '', reorderLevel: '', unitCost: '', defaultSupplierId: '' };
@@ -48,17 +50,52 @@ export default function ItemForm({ open, item, onClose, onSubmit }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [lookups, setLookups] = useState({ categories: [], units: [], suppliers: [], loading: true, error: null });
+  const initialValues = useMemo(() => toFormValues(item), [item]);
+  const omitFields = useMemo(() => (isEdit ? ['initialStock'] : []), [isEdit]);
+
+  const { isRestored, clearDraft, discardDraft } = useFormDraft({
+    formType: 'item',
+    id: item?.id ?? 'new',
+    open,
+    isReady: !lookups.loading,
+    initialValues,
+    values,
+    setValues,
+    omitFields,
+    onReset: () => {
+      setErrors({});
+      setTouched({});
+      setFormError('');
+    },
+  });
 
   useEffect(() => {
     if (!open) return;
-    setValues(toFormValues(item));
     setErrors({});
     setTouched({});
     setFormError('');
-    getLookups()
+    getLookups({ refresh: true })
       .then((lk) => setLookups({ ...lk, loading: false, error: null }))
       .catch((error) => setLookups({ categories: [], units: [], suppliers: [], loading: false, error }));
   }, [open, item]);
+
+  // Clear restored dropdown IDs if the referenced record was deleted in another tab.
+  useEffect(() => {
+    if (!open || lookups.loading || lookups.error) return;
+    setValues((current) => {
+      const categoryId = sanitizeSelectValue(current.categoryId, lookups.categories, { loaded: true });
+      const unitId = sanitizeSelectValue(current.unitId, lookups.units, { loaded: true });
+      const defaultSupplierId = sanitizeSelectValue(current.defaultSupplierId, lookups.suppliers, { loaded: true });
+      if (
+        categoryId === current.categoryId &&
+        unitId === current.unitId &&
+        defaultSupplierId === current.defaultSupplierId
+      ) {
+        return current;
+      }
+      return { ...current, categoryId, unitId, defaultSupplierId };
+    });
+  }, [open, lookups, values.categoryId, values.unitId, values.defaultSupplierId]);
 
   const set = (field) => (e) => {
     const next = { ...values, [field]: e.target.value };
@@ -81,6 +118,7 @@ export default function ItemForm({ open, item, onClose, onSubmit }) {
     setFormError('');
     try {
       await onSubmit(toBody(values, isEdit));
+      clearDraft();
     } catch (err) {
       if (err.fields) {
         // API uses currentStock/initialStock interchangeably for the create form field.
@@ -107,6 +145,11 @@ export default function ItemForm({ open, item, onClose, onSubmit }) {
   });
   const unitCode = lookups.unit?.[values.unitId]?.code ?? '';
 
+  const handleCancel = () => {
+    clearDraft();
+    onClose?.();
+  };
+
   return (
     <Modal
       open={open}
@@ -116,7 +159,7 @@ export default function ItemForm({ open, item, onClose, onSubmit }) {
       size="lg"
       footer={
         <>
-          <Button variant="link" onClick={onClose} disabled={saving}>
+          <Button variant="link" onClick={handleCancel} disabled={saving}>
             Cancel
           </Button>
           <Button type="submit" form="item-form" loading={saving} disabled={lookups.loading}>
@@ -126,6 +169,7 @@ export default function ItemForm({ open, item, onClose, onSubmit }) {
       }
     >
       <form id="item-form" onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+        <DraftBanner visible={isRestored} onDiscard={discardDraft} className="sm:col-span-2" />
         {(formError || lookups.error) && (
           <p className="rounded-xl bg-out-bg px-3.5 py-2.5 text-sm text-out-fg sm:col-span-2" role="alert">
             {formError || `Could not load categories, units and suppliers: ${lookups.error.message}`}
