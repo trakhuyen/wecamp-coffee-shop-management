@@ -22,7 +22,8 @@ export async function getDashboardSummary() {
     totalItems: Number(data?.totalItems ?? 0),
     lowStockCount: Number(data?.lowStockCount ?? 0),
     outOfStockCount: Number(data?.outOfStockCount ?? 0),
-    totalStockValue: Number(data?.totalStockValue ?? 0),
+    todayMovementsCount: Number(data?.todayMovementsCount ?? 0),
+    totalStockValue: data?.totalStockValue != null ? Number(data.totalStockValue) : null,
     lowStockItems,
     recentActivity: (data?.recentActivity ?? []).map(normalizeMovement),
   };

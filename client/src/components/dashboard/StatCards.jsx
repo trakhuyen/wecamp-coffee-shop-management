@@ -26,7 +26,9 @@ export function StatCard({ label, value, hint, icon, tone, to, ariaLabel, title 
   );
 }
 
-export default function SummaryCards({ summary }) {
+export default function SummaryCards({ summary, isOwner = false }) {
+  const todayCount = Number(summary.todayMovementsCount ?? 0);
+
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
@@ -56,14 +58,26 @@ export default function SummaryCards({ summary }) {
         to="/inventory?status=OUT"
         ariaLabel={`${summary.outOfStockCount} out of stock ingredients`}
       />
-      <StatCard
-        label="Total stock value"
-        value={formatMoneyShort(summary.totalStockValue)}
-        title={formatMoney(summary.totalStockValue)}
-        hint="Current stock × unit cost"
-        icon="cup"
-        tone="bg-info-bg"
-      />
+      {isOwner ? (
+        <StatCard
+          label="Total stock value"
+          value={formatMoneyShort(summary.totalStockValue ?? 0)}
+          title={formatMoney(summary.totalStockValue ?? 0)}
+          hint="Current stock × unit cost"
+          icon="cup"
+          tone="bg-info-bg"
+        />
+      ) : (
+        <StatCard
+          label="Today's movements"
+          value={todayCount}
+          hint={todayCount === 1 ? '1 action today' : `${todayCount} actions today`}
+          icon="swap"
+          tone="bg-info-bg"
+          to="/history"
+          ariaLabel={`${todayCount} stock movements today`}
+        />
+      )}
     </div>
   );
 }

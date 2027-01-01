@@ -373,15 +373,25 @@ export const mockDb = {
   async getSummary() {
     await delay();
     const rows = active().map(withStatus);
+    const activeIds = new Set(rows.map((r) => r.id));
+    const todayKey = localDay(new Date());
+    const todayMovementsCount = movements.filter(
+      (m) => activeIds.has(m.itemId) && localDay(m.createdAt) === todayKey
+    ).length;
     const recentActivity = [...movements].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10);
-    return ok({
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+    const summary = {
       totalItems: rows.length,
       lowStockCount: rows.filter((r) => r.stockStatus === 'LOW').length,
       outOfStockCount: rows.filter((r) => r.stockStatus === 'OUT').length,
-      totalStockValue: rows.reduce((s, r) => s + r.unitCost * r.currentStock, 0),
+      todayMovementsCount,
       lowStockItems: rows.filter((r) => r.stockStatus !== 'OK'),
       recentActivity,
-    });
+    };
+    if (token !== 'mock-jwt-staff') {
+      summary.totalStockValue = rows.reduce((s, r) => s + r.unitCost * r.currentStock, 0);
+    }
+    return ok(summary);
   },
 
   // GET /dashboard/usage-stats?days=7|30 (nice to have)
