@@ -36,10 +36,10 @@ chore(scaffold): initialize project folder structure and conventions
 | Scope | Phạm vi tương ứng |
 | --- | --- |
 | `db` | `server/database/` (migrations, seeds), `docker-compose.yml`, `server/src/config/db.js` |
-| `items` | Module nguyên liệu `server/src/modules/items/` |
-| `movements` | Module nhập/xuất/kiểm kho `server/src/modules/movements/` |
-| `dashboard` | Module thống kê & cảnh báo `server/src/modules/dashboard/` |
-| `master-data` | Danh mục `categories`, `suppliers`, `units` (`server/src/modules/master-data/`) |
+| `items` | Nguyên liệu (`item.*.js` trong `server/src/`) |
+| `movements` | Nhập/xuất/kiểm kho (`movement.*.js`) |
+| `dashboard` | Thống kê & cảnh báo (`dashboard.*.js`) |
+| `master-data` | Danh mục `categories`, `suppliers`, `units` (`master.*.js`) |
 | `api` | Cấu hình chung backend (`app.js`, `middlewares/`, `utils/`) |
 | `client` | Giao diện React trong `client/` |
 | `docs` | Tài liệu trong `docs/` hoặc `README.md` |

@@ -15,8 +15,9 @@
 - **Strict MVP Scope (Phase 1 — 6 Core Tables ONLY):**
   - **IN SCOPE:** `users`, `categories`, `suppliers`, `units`, `inventory_items`, `stock_movements`.
   - **OUT OF SCOPE (DO NOT generate tables, routes, or code for):**
-    - `products`, `product_variants`, `recipe_versions`, `recipe_lines` (Phase 2 scalability ERD only — do not implement).
+    - `products`, `product_variants`, `recipe_versions` (Phase 2 scalability ERD only — do not implement).
     - POS integration, automatic deduction from sales, multi-branch, multi-currency, payment/supplier ordering, AI features, cloud deployment, CSV export (unless explicitly requested after Must-Haves are done).
+  - **Stage 2 added after the MVP (#68):** `recipes` + `recipe_lines` (`002_add_recipes.sql`). Preparing a recipe writes ordinary `OUT` / `DAILY_USAGE` movements, so the 6 core tables are unchanged. Still out of scope: recipe versions, sub-recipes, automatic deduction from POS sales.
   - **Authentication (Phase 1):**
     - Login and current-user endpoints (`POST /api/v1/auth/login`, `GET /api/v1/auth/me`) use bcrypt password verification and JWT authentication (issue #32, PR #33).
     - Seed **1 default `OWNER` and 1 `STAFF` user** in `users` with bcrypt password hashes. Demo credentials are documented in `README.md`.
@@ -37,7 +38,7 @@
 - **Frontend (`client/`):** ReactJS (functional components, hooks), React Router, Tailwind CSS, Axios (or Fetch). Optional lightweight chart lib (Recharts/Chart.js) only if implementing the nice-to-have usage chart.
 
 ### Actual Repository Structure
-> **Note:** Ignore outdated flat-folder examples in `README.md` (`src/controllers`, `src/models`). Follow the actual feature-module layout below:
+> **Note:** The backend is organized by layer (`routes/`, `controllers/`, `services/`, `repositories/`, `validations/`), see #66. There is no `src/models/` folder: SQL lives in `repositories/`.
 
 ```text
 wecamp-coffee-shop-management/
@@ -52,9 +53,11 @@ wecamp-coffee-shop-management/
 │   ├── .env.example                    # PORT=5000, DATABASE_URL=...
 │   ├── database/
 │   │   ├── migrations/
-│   │   │   └── 001_init_core_schema.sql
+│   │   │   ├── 001_init_core_schema.sql
+│   │   │   └── 002_add_recipes.sql      # Stage 2: recipes, recipe_lines
 │   │   └── seeds/
-│   │       └── 001_dev_seed.sql
+│   │       ├── 001_dev_seed.sql
+│   │       └── 002_recipes_seed.sql
 │   ├── src/
 │   │   ├── app.js                      # Express app setup: cors, json, /api/v1, 404, errorHandler
 │   │   ├── server.js                   # Entrypoint (listens on env.port)
@@ -62,18 +65,14 @@ wecamp-coffee-shop-management/
 │   │   │   ├── env.js                  # Reads env vars; startup fails if DATABASE_URL or JWT_SECRET is missing
 │   │   │   ├── db.js                   # pg Pool + NUMERIC(1700) parser
 │   │   │   └── transaction.js          # withTransaction(): BEGIN / COMMIT / ROLLBACK
-│   │   ├── routes/
-│   │   │   └── index.js                # Mounts every module router under /api/v1
+│   │   ├── routes/                     # index.js (mounts every router under /api/v1) + <feature>.routes.js
+│   │   ├── controllers/                # <feature>.controller.js
+│   │   ├── services/                   # <feature>.service.js (business rules, transactions)
+│   │   ├── repositories/               # <feature>.repository.js (the only place with SQL)
+│   │   ├── validations/                # <feature>.validation.js (Joi schemas)
 │   │   ├── middlewares/
 │   │   │   ├── errorHandler.js         # Global standardized JSON error handler
 │   │   │   └── validate.js             # Request validation middleware (Joi)
-│   │   ├── modules/
-│   │   │   ├── items/                  # item.routes / controller / service / repository / schemas
-│   │   │   ├── movements/              # movement.routes / controller / service / repository / schemas
-│   │   │   ├── master-data/            # master.routes / controller / service / repository / schemas
-│   │   │   ├── auth/                   # auth.routes / controller / service / repository / schemas
-│   │   │   ├── health/                 # health.routes / controller / service / repository
-│   │   │   └── dashboard/              # dashboard.routes / controller / service / repository / schemas
 │   │   └── utils/
 │   │       ├── apiError.js             # Custom ApiError(statusCode, code, message)
 │   │       └── stockStatus.js          # Shared stock status helper (OUT / LOW / OK)
@@ -88,23 +87,23 @@ wecamp-coffee-shop-management/
 
 ---
 
-## 3. Backend Modular Layered Architecture
+## 3. Backend Layered Architecture
 
-Follow a strict layer separation per feature module (details: `docs/architecture/backend-architecture.md`):
+Follow a strict layer separation, one folder per layer, files named `<feature>.<layer>.js` (details: `docs/architecture/backend-architecture.md`):
 
-1. **`*.routes.js`**
+1. **`routes/*.routes.js`** (+ `validations/*.validation.js`)
    - Define Express Router endpoints and attach `validate(schema)` middleware.
    - Delegate directly to controller handlers.
-2. **`*.controller.js`**
+2. **`controllers/*.controller.js`**
    - Extract `req.params`, `req.query`, `req.body`.
    - Call service methods and send standardized JSON responses (`200`, `201`) with `success: true`.
    - Never write SQL or business rules in controllers.
-3. **`*.service.js`**
+3. **`services/*.service.js`**
    - Encapsulate business logic, DB-row-to-camelCase mapping, and transactions via `withTransaction()` (`config/transaction.js`). No SQL here.
    - Throw `ApiError` for domain/validation failures (`400`, `404`, `409`).
-4. **`*.repository.js`**
+4. **`repositories/*.repository.js`**
    - The only place with SQL: parameterized queries through `config/db.js`, returning raw rows. Functions that only run inside a transaction take a required `client` as the first argument; functions used both inside and outside one take an optional `db` (default: the pool) as the last argument.
-5. **Master Data (`modules/master-data/`)**
+5. **Master Data (`master.*.js`)**
    - Keep lookup endpoints (`categories`, `suppliers`, `units`) lightweight. Only add create/delete endpoints if needed; prioritize `GET` list endpoints for MVP dropdowns and filters.
 
 ---
@@ -288,6 +287,14 @@ Follow a strict layer separation per feature module (details: `docs/architecture
   - `GET /api/v1/dashboard/usage-stats` — Nice-to-Have: Query `days=7|30` (default `7`, today included), otherwise `400`. Counts `OUT` movements only and returns `{ days, dailyUsage, topUsedItems }`.
     - `dailyUsage`: one `{ date, totalQuantity, movementCount }` per day, oldest first; days without usage are `0`. Quantities of different units are added together, and usage of soft-deleted items is kept.
     - `topUsedItems`: up to 5 active items by total quantity, `{ itemId, itemName, itemSku, unitCode, totalUsed, movementCount }`.
+
+- **Recipes (stage 2, #68)**
+  - `GET /api/v1/recipes` — Active recipes sorted by `name`. Each has `lines` (`itemId`, `itemName`, `unitCode`, `quantity` per serving, `currentStock`, `stockStatus`, `available`), `costPerServing` (`SUM(quantity * unit_cost)`, 2 decimals) and `maxServings` (whole servings current stock covers; `0` if an ingredient is empty or deleted).
+  - `GET /api/v1/recipes/:id` — One recipe, same shape. `404` if unknown or soft-deleted.
+  - `POST /api/v1/recipes` — `name`, optional `description`, `imageUrl`, `lines` (1–30 of `{ itemId, quantity }`, `quantity > 0` with up to 3 decimals, each item once). Returns `201`. `409 DUPLICATE_RECIPE` for an active recipe with the same name (case-insensitive), `404` for an unknown ingredient.
+  - `PUT /api/v1/recipes/:id` — Any of `name`, `description`, `imageUrl`, `lines` (replaces all lines).
+  - `DELETE /api/v1/recipes/:id` — Soft delete. Past movements are kept.
+  - `POST /api/v1/recipes/:id/prepare` — `servings` (integer 1–1000), optional `note`. In one transaction: locks every ingredient (`FOR UPDATE`, in id order), checks all of them first, then writes one `OUT` / `DAILY_USAGE` movement per ingredient (`quantity * servings`) with note `<recipe> x <servings>`. Returns `201` with `{ recipe, servings, movements, alerts, alertTriggered }`. `400 INSUFFICIENT_STOCK` (nothing is deducted) lists every short ingredient.
 
 ### Standardized JSON Response Envelope
 - **Success (`200 OK`, `201 Created`):**

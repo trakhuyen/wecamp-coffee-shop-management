@@ -1,6 +1,6 @@
 // Requires "Authorization: Bearer <JWT>" and sets req.user = { id, role }.
 import ApiError from "../utils/apiError.js";
-import { verifyToken } from "../modules/auth/auth.service.js";
+import { verifyToken } from "../services/auth.service.js";
 
 function parseBearerToken(header) {
   const [scheme, token] = (header ?? "").split(" ");

@@ -10,23 +10,21 @@ Tài liệu này trả lời 4 câu hỏi: API nằm ở đâu, request được
 server/src/
 ├── server.js              # Entrypoint: app.listen(env.port)
 ├── app.js                 # cors, express.json, mount /api/v1, 404, errorHandler
-├── routes/
-│   └── index.js           # MỘT chỗ duy nhất mount mọi router của module
 ├── config/
 │   ├── env.js             # Đọc biến môi trường; báo lỗi khi khởi động nếu thiếu DATABASE_URL hoặc JWT_SECRET
 │   ├── db.js              # pg Pool + parser NUMERIC → number
 │   └── transaction.js     # withTransaction(work): BEGIN / COMMIT / ROLLBACK / release
+├── routes/              # Tầng router: method + path, gắn validate / auth
+│   ├── index.js           # MỘT chỗ duy nhất mount mọi router dưới /api/v1
+│   └── <feature>.routes.js
+├── controllers/         # <feature>.controller.js: đọc request, gọi service, trả JSON
+├── services/            # <feature>.service.js: quy tắc nghiệp vụ, transaction, ApiError
+├── repositories/        # <feature>.repository.js: SQL duy nhất nằm ở đây
+├── validations/         # <feature>.validation.js: Joi schema cho params / query / body
 ├── middlewares/
-│   ├── validate.js        # Joi: validate params / query / body → req.validate
+│   ├── validate.js        # Joi: validate(...) → req.validate; validatePart(...) gom mọi lỗi (items)
 │   ├── requireAuth.js     # requireAuth, optionalAuth (Bearer JWT → req.user)
 │   └── errorHandler.js    # Mọi lỗi → { success: false, error: { code, message } }
-├── modules/               # Mỗi feature một thư mục, cùng một bộ tầng
-│   ├── items/             # item.routes / controller / service / repository / schemas
-│   ├── movements/         # movement.routes / controller / service / repository / schemas
-│   ├── master-data/       # master.routes / controller / service / repository / schemas
-│   ├── auth/              # auth.routes / controller / service / repository / schemas
-│   ├── health/            # health.routes / controller / service / repository
-│   └── dashboard/         # dashboard.routes / controller / service / repository / schemas
 └── utils/
     ├── apiError.js        # ApiError(statusCode, code, message)
     ├── stockStatus.js     # OUT / LOW / OK (tính, không lưu)
@@ -37,10 +35,12 @@ server/src/
 
 | Tầng | File | Làm gì | Không làm gì |
 | --- | --- | --- | --- |
-| Router | `routes/index.js`, `*.routes.js` | Khai báo method + path, gắn `validate(...)`, `requireAuth`/`optionalAuth` | Logic, SQL |
-| Controller | `*.controller.js` | Lấy `req.validate`, gọi service, trả `{ success: true, data, meta }` + status | SQL, quy tắc nghiệp vụ |
-| Service | `*.service.js` | Quy tắc nghiệp vụ, mở transaction, ném `ApiError`, map `snake_case` → `camelCase` | SQL |
-| Repository | `*.repository.js` | SQL parameterized qua `config/db.js`, trả dòng DB thô | Ném `ApiError`, biết về HTTP |
+| Router | `routes/index.js`, `routes/*.routes.js` + `validations/*.validation.js` | Khai báo method + path, gắn `validate(...)`, `requireAuth`/`optionalAuth` | Logic, SQL |
+| Controller | `controllers/*.controller.js` | Lấy `req.validate`, gọi service, trả `{ success: true, data, meta }` + status | SQL, quy tắc nghiệp vụ |
+| Service | `services/*.service.js` | Quy tắc nghiệp vụ, mở transaction, ném `ApiError`, map `snake_case` → `camelCase` | SQL |
+| Repository | `repositories/*.repository.js` | SQL parameterized qua `config/db.js`, trả dòng DB thô | Ném `ApiError`, biết về HTTP |
+
+Feature hiện có: `auth`, `dashboard`, `health`, `item`, `master` (categories, units, suppliers), `movement`, `recipe` (stage 2, #68). Mỗi feature có một file ở mỗi tầng, cùng tên gốc, ví dụ `item.routes.js` → `item.controller.js` → `item.service.js` → `item.repository.js`.
 
 Express 5 tự chuyển lỗi của hàm `async` xuống `errorHandler`, nên controller không cần `try/catch`.
 
@@ -90,17 +90,18 @@ flowchart TD
 
 | Quyết định | Lý do |
 | --- | --- |
-| Chia theo feature (`modules/<feature>/`) thay vì thư mục phẳng `controllers/`, `services/` | 7 người làm song song: mỗi người làm trọn một module mà ít đụng file của người khác, giảm conflict. Mọi thứ của một feature nằm cạnh nhau. |
+| Chia thư mục theo tầng (`routes/`, `controllers/`, `services/`, `repositories/`, `validations/`) | Là layout phổ biến nhất của Express API (vd `hagopj13/node-express-boilerplate`), người mới vào nhìn là biết request đi qua đâu. Express không bắt buộc cấu trúc nào (FAQ: *"Express makes no assumptions in terms of structure"*), nên nhóm chọn kiểu quen thuộc nhất. Trước đó (#54) nhóm chia theo feature (`modules/<feature>/`); chuyển sang theo tầng ở #66 sau góp ý mid-project review. |
+| Tên file `<feature>.<tầng>.js` giống nhau ở mọi tầng | Vẫn tìm nhanh mọi file của một feature (search `item.`), giữ được ưu điểm của kiểu chia theo feature. |
 | Tách repository khỏi service | Một chỗ duy nhất có SQL, dễ review truy vấn và trả lời "BE gọi DB ở đâu". Service đọc như quy tắc nghiệp vụ thuần. |
 | Một file `routes/index.js` | Nhìn một file là thấy toàn bộ API; thêm module mới chỉ thêm một dòng. |
 | `withTransaction` dùng chung | Không lặp `BEGIN/COMMIT/ROLLBACK/release`, không quên `release()` gây cạn pool. |
 | Joi ở tầng router | Dữ liệu sai bị chặn trước khi vào nghiệp vụ; service nhận dữ liệu đã chuẩn hoá. |
 | Stock status tính, không lưu | Tránh lệch giữa cột status và `current_stock`. |
 
-## 7. Thêm một module mới
+## 7. Thêm một feature mới
 
-Lấy `modules/dashboard/` làm mẫu:
+Lấy `dashboard` làm mẫu:
 
-1. Tạo `<feature>.repository.js` (SQL), `<feature>.service.js` (map + quy tắc), `<feature>.controller.js`, `<feature>.routes.js`, `<feature>.schemas.js` nếu có params/query/body.
+1. Tạo `repositories/<feature>.repository.js` (SQL), `services/<feature>.service.js` (map + quy tắc), `controllers/<feature>.controller.js`, `routes/<feature>.routes.js`, và `validations/<feature>.validation.js` nếu có params/query/body.
 2. Mount trong `routes/index.js`, ví dụ `apiRouter.use("/dashboard", dashboardRouter);`
 3. Unit test mock `config/db.js`; integration test dùng `tests/helpers/testDatabase.js` để chạy trên DB `freshbrew_test_*` riêng.

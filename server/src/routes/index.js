@@ -1,12 +1,13 @@
 // Every REST endpoint is mounted here, under /api/v1 (see app.js).
-// Each feature module owns its own router: src/modules/<feature>/<feature>.routes.js
+// Each feature has its own router in this folder: <feature>.routes.js
 import { Router } from "express";
-import healthRouter from "../modules/health/health.routes.js";
-import masterRouter from "../modules/master-data/master.routes.js";
-import itemRouter from "../modules/items/item.routes.js";
-import movementRouter, { itemMovementRouter } from "../modules/movements/movement.routes.js";
-import authRouter from "../modules/auth/auth.routes.js";
-import dashboardRouter from "../modules/dashboard/dashboard.routes.js";
+import healthRouter from "./health.routes.js";
+import masterRouter from "./master.routes.js";
+import itemRouter from "./item.routes.js";
+import movementRouter, { itemMovementRouter } from "./movement.routes.js";
+import authRouter from "./auth.routes.js";
+import dashboardRouter from "./dashboard.routes.js";
+import recipeRouter from "./recipe.routes.js";
 
 const apiRouter = Router();
 
@@ -17,5 +18,6 @@ apiRouter.use("/items/:id/movements", itemMovementRouter);
 apiRouter.use("/movements", movementRouter);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/dashboard", dashboardRouter);
+apiRouter.use("/recipes", recipeRouter);
 
 export default apiRouter;

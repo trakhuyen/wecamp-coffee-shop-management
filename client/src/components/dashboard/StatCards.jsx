@@ -3,22 +3,22 @@ import { Link } from 'react-router-dom';
 import Icon from '../Icon';
 import { formatMoney, formatMoneyShort } from '../../utils/stock';
 
-export function StatCard({ label, value, hint, icon, tone, to, ariaLabel, title }) {
+export function StatCard({ label, value, hint, icon, to, ariaLabel, title }) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-medium tracking-wider text-ink-700 uppercase">{label}</p>
-        <Icon name={icon} size={18} className="text-ink-900" />
+        <p className="text-[11px] font-medium tracking-wider uppercase">{label}</p>
+        <Icon name={icon} size={18} />
       </div>
-      <p className="mt-3 text-4xl font-semibold text-ink-900 tabular-nums" title={title}>
+      <p className="mt-3 text-4xl font-semibold tabular-nums" title={title}>
         {value}
       </p>
-      <p className="mt-auto pt-3 text-xs text-ink-700">{hint}</p>
+      <p className="mt-auto pt-3 text-xs">{hint}</p>
     </>
   );
-  const cls = `flex min-h-36 flex-col rounded-3xl px-5 py-4 ${tone}`;
+  const cls = 'flex min-h-36 flex-col rounded-3xl bg-brand-700 px-5 py-4 text-white';
   return to ? (
-    <Link to={to} aria-label={ariaLabel} className={`${cls} transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand-700`}>
+    <Link to={to} aria-label={ariaLabel} className={`${cls} transition hover:-translate-y-0.5 hover:bg-brand-500 hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand-700`}>
       {body}
     </Link>
   ) : (

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 
@@ -9,6 +10,7 @@ import PageHeader, {
 } from '../components/PageHeader';
 
 import Button from '../components/Button';
+import DraftBanner from '../components/DraftBanner';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 
@@ -24,6 +26,7 @@ import {
 } from '../components/States';
 
 import { useToast } from '../components/Toast';
+import useFormDraft from '../hooks/useFormDraft';
 
 import {
   createSupplier,
@@ -76,6 +79,17 @@ function supplierNotes(supplier) {
   return supplier?.notes ?? '';
 }
 
+function toSupplierFormValues(supplier) {
+  if (!supplier) return EMPTY_FORM;
+  return {
+    name: supplierName(supplier),
+    contactPerson: supplierContactPerson(supplier),
+    phone: supplierPhone(supplier),
+    email: supplierEmail(supplier),
+    notes: supplierNotes(supplier),
+  };
+}
+
 export default function Suppliers() {
   const toast = useToast();
 
@@ -109,6 +123,25 @@ export default function Suppliers() {
   const [deleting, setDeleting] =
     useState(false);
 
+  const initialFormValues = useMemo(
+    () => toSupplierFormValues(editingSupplier),
+    [editingSupplier],
+  );
+
+  const { isRestored, clearDraft, discardDraft } =
+    useFormDraft({
+      formType: 'supplier',
+      id: editingSupplier
+        ? supplierId(editingSupplier)
+        : 'new',
+      open: formOpen,
+      isReady: formOpen,
+      initialValues: initialFormValues,
+      values: form,
+      setValues: setForm,
+      onReset: () => setErrors({}),
+    });
+
   const loadSuppliers =
     useCallback(async () => {
       setLoading(true);
@@ -132,27 +165,12 @@ export default function Suppliers() {
 
   const openAddForm = () => {
     setEditingSupplier(null);
-    setForm(EMPTY_FORM);
     setErrors({});
     setFormOpen(true);
   };
 
   const openEditForm = (supplier) => {
     setEditingSupplier(supplier);
-
-    setForm({
-      name: supplierName(supplier),
-
-      contactPerson:
-        supplierContactPerson(supplier),
-
-      phone: supplierPhone(supplier),
-
-      email: supplierEmail(supplier),
-
-      notes: supplierNotes(supplier),
-    });
-
     setErrors({});
     setFormOpen(true);
   };
@@ -160,6 +178,15 @@ export default function Suppliers() {
   const closeForm = () => {
     if (saving) return;
 
+    setFormOpen(false);
+    setEditingSupplier(null);
+    setErrors({});
+  };
+
+  const cancelForm = () => {
+    if (saving) return;
+
+    clearDraft();
     setFormOpen(false);
     setEditingSupplier(null);
     setForm(EMPTY_FORM);
@@ -248,6 +275,7 @@ export default function Suppliers() {
         );
       }
 
+      clearDraft();
       setFormOpen(false);
       setEditingSupplier(null);
       setForm(EMPTY_FORM);
@@ -474,7 +502,7 @@ export default function Suppliers() {
           <>
             <Button
               variant="link"
-              onClick={closeForm}
+              onClick={cancelForm}
               disabled={saving}
             >
               Cancel
@@ -498,6 +526,10 @@ export default function Suppliers() {
           noValidate
           className="flex flex-col gap-4"
         >
+          <DraftBanner
+            visible={isRestored}
+            onDiscard={discardDraft}
+          />
           <FormField
             id="supplier-name"
             label="Supplier name"

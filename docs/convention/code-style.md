@@ -4,16 +4,16 @@ Dự án FreshBrew sử dụng **JavaScript (ES Modules)** cho cả Backend (`No
 
 ## 1. Đặt tên file & Tổ chức thư mục
 
-- **Backend Feature Modules (`server/src/modules/<module>/`):**
-  - Mỗi module tách 4 lớp theo mẫu `<singular>.<role>.js` (+ `<singular>.schemas.js` cho Joi):
-    - `item.routes.js`, `item.controller.js`, `item.service.js`, `item.repository.js`
+- **Backend theo tầng (`server/src/<tầng>/`):**
+  - Mỗi tầng một thư mục: `routes/`, `controllers/`, `services/`, `repositories/`, `validations/`. File đặt tên `<feature>.<tầng>.js`, cùng tên gốc ở mọi tầng:
+    - `routes/item.routes.js`, `controllers/item.controller.js`, `services/item.service.js`, `repositories/item.repository.js`, `validations/item.validation.js`
     - `movement.routes.js`, `movement.controller.js`, `movement.service.js`, `movement.repository.js`
     - `master.routes.js`, `master.controller.js`, `master.service.js`, `master.repository.js`
-  - Router của module được mount tại **một chỗ duy nhất**: `server/src/routes/index.js` (dưới `/api/v1`).
+  - Router của mỗi feature được mount tại **một chỗ duy nhất**: `server/src/routes/index.js` (dưới `/api/v1`).
 - **Backend Shared (`server/src/config/`, `middlewares/`, `utils/`):**
   - Dùng `camelCase.js`: `db.js`, `env.js`, `transaction.js`, `errorHandler.js`, `validate.js`, `apiError.js`, `stockStatus.js`.
   - Biến môi trường chỉ đọc qua `config/env.js`, không gọi `process.env` rải rác. Biến bắt buộc (`DATABASE_URL`, `JWT_SECRET`) được `assertRequiredEnv()` kiểm tra khi `server.js` khởi động: thiếu là dừng ngay với thông báo rõ ràng.
-  - **Không** tạo thư mục `src/controllers/`, `src/models/` hay `src/services/` kiểu flat ở ngoài `src/modules/`.
+  - **Không** tạo lại thư mục theo feature (`src/modules/<feature>/`) hay `src/models/`; truy cập DB đặt trong `repositories/`.
 - **Database (`server/database/`):**
   - Migrations & Seeds đặt số thứ tự tăng dần bằng `snake_case.sql`: `001_init_core_schema.sql`, `001_dev_seed.sql`.
 - **Frontend (`client/src/`):**

@@ -1,8 +1,14 @@
 @import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans";
 
-/* Design tokens taken from the Figma file "FreshBrew – UI Wireframes (v0.1)". */
 @theme {
-  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
+  --font-mono: var(--font-sans);
+  --font-weight-medium: 475;
+  --font-weight-semibold: 550;
+  --shadow-card: 0 1px 3px rgb(30 41 59 / 4%);
+  --radius-3xl: 1rem;
+  --radius-xl: 0.625rem;
 
   /* Maroon brand (sidebar, primary buttons, hero card) */
   --color-brand-50: #fbf1f0;
@@ -12,17 +18,17 @@
   --color-brand-700: #6e1d23;
   --color-brand-800: #5a161b;
 
-  /* Cream background + borders */
-  --color-cream-50: #fdfaf5;
-  --color-cream-100: #f8f1e7;
-  --color-cream-200: #efe3d2;
-  --color-cream-300: #e4d4be;
+  /* Neutral surfaces and borders. Keep the existing utility names for shared callers. */
+  --color-cream-50: #f6f8fa;
+  --color-cream-100: #edf0f4;
+  --color-cream-200: #edf0f3;
+  --color-cream-300: #dfe4ea;
 
   /* Text */
-  --color-ink-900: #2a1a17;
-  --color-ink-700: #4a3833;
-  --color-ink-500: #7d6c66;
-  --color-ink-400: #a3948e;
+  --color-ink-900: #192331;
+  --color-ink-700: #364152;
+  --color-ink-500: #586475;
+  --color-ink-400: #778396;
 
   /* Pastel tones used by cards and badges */
   --color-ok-bg: #e2efe5;
@@ -38,5 +44,66 @@
 @layer base {
   body {
     @apply bg-cream-100 font-sans text-ink-900 antialiased;
+  }
+
+  :where(button, a[href], [role="button"]):focus-visible {
+    outline: 2px solid var(--color-brand-800);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px white;
+  }
+
+  /* Keep keyboard focus inside the scrollable navigation. */
+  nav a:focus-visible {
+    outline-color: currentColor;
+    outline-offset: -4px;
+    box-shadow: none;
+  }
+
+  h1 {
+    letter-spacing: -0.025em;
+  }
+
+  /* Keep screen-reader labels inside the scrollable table. */
+  th:has(> .sr-only) {
+    position: relative;
+  }
+}
+
+@layer utilities {
+  @media (hover: hover) {
+    :is(button:enabled, a[href]):hover {
+      cursor: pointer;
+    }
+
+    :is(button:enabled, a[href]).hover\:underline:hover,
+    th button:enabled:hover {
+      color: var(--color-brand-500);
+      text-decoration: underline;
+    }
+
+    :is(button:enabled, a[href]):is(.bg-white, .bg-cream-50, .bg-cream-100, .bg-brand-50):hover,
+    button[role="radio"]:enabled:hover,
+    button[aria-pressed]:enabled:hover {
+      background-color: var(--color-brand-100);
+      color: var(--color-brand-800);
+    }
+
+    a[href].rounded-3xl:hover {
+      filter: brightness(0.94);
+    }
+  }
+
+  /* Use one physical pixel on 2x displays. */
+  .border:is(.border-cream-200, .border-cream-300) {
+    border-width: 0.5px;
+  }
+
+  .border-t.border-cream-200 {
+    border-top-width: 0.5px;
+  }
+
+  .border-b.border-cream-200,
+  .divide-y.divide-cream-200 > :not(:last-child) {
+    border-bottom-width: 0.5px;
   }
 }

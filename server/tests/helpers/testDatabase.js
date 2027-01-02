@@ -3,10 +3,13 @@ import "dotenv/config";
 import fs from "node:fs/promises";
 import pg from "pg";
 
-const MIGRATION_URL = new URL(
-  "../../database/migrations/001_init_core_schema.sql",
-  import.meta.url
-);
+const MIGRATIONS_DIR = new URL("../../database/migrations/", import.meta.url);
+
+// Every migration file, in name order (001_..., 002_...).
+async function readMigrations() {
+  const files = (await fs.readdir(MIGRATIONS_DIR)).filter((f) => f.endsWith(".sql")).sort();
+  return Promise.all(files.map((f) => fs.readFile(new URL(f, MIGRATIONS_DIR), "utf8")));
+}
 
 function databaseUrl(name) {
   const baseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
@@ -41,6 +44,6 @@ export async function setupTestApp(name) {
   if (rows[0].name !== name) throw new Error(`Refusing to reset ${rows[0].name}`);
 
   await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
-  await pool.query(await fs.readFile(MIGRATION_URL, "utf8"));
+  for (const sql of await readMigrations()) await pool.query(sql);
   return { app, pool };
 }

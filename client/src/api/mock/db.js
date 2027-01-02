@@ -45,6 +45,28 @@ const SEED = [
 
 let items = [];
 let movements = [];
+let recipes = [];
+
+// Demo recipes (stage 2, #69): name, description, image file, [sku, quantity per serving].
+const RECIPE_SEED = [
+  ['Vietnamese Iced Milk Coffee', 'Robusta phin coffee with condensed milk over ice.', 'vietnamese-iced-milk-coffee', [['CF-ROB', 0.025], ['DA-CDM', 0.1], ['PK-CUP', 1], ['PK-STR', 1]]],
+  ['Caffe Latte', 'Double espresso with steamed fresh milk.', 'caffe-latte', [['CF-HSB', 0.018], ['DA-MLK', 0.2], ['PK-CUP', 1]]],
+  ['Caramel Macchiato', 'Vanilla milk, espresso and caramel drizzle.', 'caramel-macchiato', [['CF-HSB', 0.018], ['DA-MLK', 0.2], ['SY-CAR', 0.03], ['PK-CUP', 1]]],
+  ['Mocha', 'Espresso, cocoa and steamed milk with cream.', 'mocha', [['CF-HSB', 0.018], ['DA-MLK', 0.18], ['PW-COC', 0.02], ['DA-WHP', 0.03], ['PK-CUP', 1]]],
+  ['Iced Matcha Latte', 'Whisked matcha with cold fresh milk.', 'iced-matcha-latte', [['PW-MAT', 0.004], ['DA-MLK', 0.2], ['SW-SUG', 0.01], ['PK-CUP', 1]]],
+  ['Peach Tea', 'Iced peach tea with fruit slices.', 'peach-tea', [['TE-PEA', 0.05], ['SW-SUG', 0.015], ['PK-CUP', 1], ['PK-STR', 1]]],
+  ['Salted Cream Coffee', 'Robusta coffee topped with salted cream.', 'salted-cream-coffee', [['CF-ROB', 0.02], ['DA-WHP', 0.04], ['SW-SUG', 0.01], ['PK-CUP', 1]]],
+];
+
+function seedRecipes() {
+  const bySku = Object.fromEntries(items.map((it) => [it.sku, it.id]));
+  const now = new Date().toISOString();
+  recipes = RECIPE_SEED.map(([name, description, image, lines], i) => ({
+    id: `recipe-${i + 1}`, name, description, imageUrl: `/images/recipes/${image}.jpg`,
+    lines: lines.filter(([sku]) => bySku[sku]).map(([sku, quantity]) => ({ itemId: bySku[sku], quantity })),
+    deletedAt: null, createdAt: now, updatedAt: now,
+  }));
+}
 
 function at(daysAgo, hour, minute) {
   const t = new Date();
@@ -113,16 +135,19 @@ function load() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved?.items && saved?.movements) {
       ({ items, movements, nextId } = saved);
+      if (saved.recipes) recipes = saved.recipes;
+      else seedRecipes(); // storage saved before recipes existed
       return;
     }
   } catch {
     /* broken storage: fall back to seed data */
   }
   seed();
+  seedRecipes();
 }
 function save() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ items, movements, nextId }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ items, movements, nextId, recipes }));
   } catch {
     /* storage unavailable: keep working in memory */
   }
@@ -160,6 +185,47 @@ function findActive(id) {
   const it = items.find((x) => x.id === id && !x.deletedAt);
   if (!it) throw new ApiError('Item not found', 404, 'NOT_FOUND');
   return it;
+}
+
+function recipeView(r) {
+  const lines = r.lines
+    .map(({ itemId, quantity }) => {
+      const it = items.find((x) => x.id === itemId);
+      if (!it) return null;
+      return {
+        itemId, quantity, itemName: it.name, itemSku: it.sku, unitCode: unitOf(it), currentStock: it.currentStock,
+        stockStatus: computeStatus(it.currentStock, it.reorderLevel), available: !it.deletedAt, unitCost: it.unitCost,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.itemName.localeCompare(b.itemName));
+  const maxServings = lines.length === 0 || lines.some((l) => !l.available)
+    ? 0
+    : Math.min(...lines.map((l) => Math.floor(Number((l.currentStock / l.quantity).toFixed(6)))));
+  const costPerServing = Number(lines.reduce((s, l) => s + l.quantity * l.unitCost, 0).toFixed(2));
+  return { ...r, lines: lines.map(({ unitCost, ...l }) => l), maxServings, costPerServing };
+}
+
+function findRecipe(id) {
+  const r = recipes.find((x) => x.id === id && !x.deletedAt);
+  if (!r) throw new ApiError('Recipe not found', 404, 'NOT_FOUND');
+  return r;
+}
+
+function validateRecipe({ name, lines }, id) {
+  const fields = {};
+  if (name !== undefined && !String(name).trim()) fields.name = 'Name is required';
+  if (lines !== undefined) {
+    if (!Array.isArray(lines) || lines.length === 0) fields.lines = 'Add at least one ingredient';
+    else if (lines.some((l) => !(Number(l.quantity) > 0))) fields.lines = 'Every quantity must be greater than 0';
+    else if (new Set(lines.map((l) => l.itemId)).size !== lines.length) fields.lines = 'Each ingredient can appear only once';
+  }
+  if (Object.keys(fields).length) throw new ApiError('Validation failed', 400, 'VALIDATION_ERROR', fields);
+  // Same as the API: every ingredient must exist and not be deleted.
+  const missing = (lines ?? []).map((l) => l.itemId).filter((itemId) => !items.some((x) => x.id === itemId && !x.deletedAt));
+  if (missing.length) throw new ApiError(`Ingredient not found: ${missing.join(', ')}`, 404, 'NOT_FOUND');
+  const clash = name && recipes.some((r) => !r.deletedAt && r.id !== id && r.name.toLowerCase() === String(name).trim().toLowerCase());
+  if (clash) throw new ApiError('An active recipe with this name already exists', 409, 'DUPLICATE_RECIPE', { name: 'Name already used' });
 }
 
 export const mockDb = {
@@ -338,5 +404,87 @@ export const mockDb = {
       // Ranked by number of stock-out records: quantities can't be compared across units (kg vs pcs).
       topItems: Object.values(totals).sort((a, b) => b.count - a.count || b.totalUsed - a.totalUsed).slice(0, 5),
     });
+  },
+
+  // GET /recipes
+  async listRecipes() {
+    await delay();
+    const rows = recipes.filter((r) => !r.deletedAt).map(recipeView).sort((a, b) => a.name.localeCompare(b.name));
+    return ok(rows, { total: rows.length });
+  },
+
+  // POST /recipes  { name, description?, imageUrl?, lines: [{ itemId, quantity }] }
+  async createRecipe(body) {
+    await delay();
+    validateRecipe({ name: body.name ?? '', lines: body.lines ?? [] });
+    const now = new Date().toISOString();
+    const r = {
+      id: newId('recipe'), name: String(body.name).trim(), description: body.description || null, imageUrl: body.imageUrl || null,
+      lines: body.lines.map((l) => ({ itemId: l.itemId, quantity: Number(l.quantity) })), deletedAt: null, createdAt: now, updatedAt: now,
+    };
+    recipes.push(r);
+    save();
+    return ok(recipeView(r));
+  },
+
+  // PUT /recipes/:id
+  async updateRecipe(id, body) {
+    await delay();
+    const r = findRecipe(id);
+    validateRecipe(body, id);
+    if (body.name !== undefined) r.name = String(body.name).trim();
+    if (body.description !== undefined) r.description = body.description || null;
+    if (body.imageUrl !== undefined) r.imageUrl = body.imageUrl || null;
+    if (body.lines) r.lines = body.lines.map((l) => ({ itemId: l.itemId, quantity: Number(l.quantity) }));
+    r.updatedAt = new Date().toISOString();
+    save();
+    return ok(recipeView(r));
+  },
+
+  // DELETE /recipes/:id (soft delete)
+  async deleteRecipe(id) {
+    await delay();
+    const r = findRecipe(id);
+    r.deletedAt = new Date().toISOString();
+    save();
+    return ok({ id, deletedAt: r.deletedAt });
+  },
+
+  // POST /recipes/:id/prepare  { servings, note? }: every ingredient or nothing, like the real API.
+  async prepareRecipe(id, { servings, note }) {
+    await delay();
+    const r = findRecipe(id);
+    const n = Number(servings);
+    if (!Number.isInteger(n) || n < 1 || n > 1000) {
+      throw new ApiError('Validation failed', 400, 'VALIDATION_ERROR', { servings: 'Whole number from 1 to 1000' });
+    }
+    const plan = r.lines.map(({ itemId, quantity }) => ({ it: items.find((x) => x.id === itemId), need: round3(quantity * n) }));
+    const gone = plan.find((p) => !p.it || p.it.deletedAt);
+    if (gone) throw new ApiError(`${gone.it?.name ?? 'An ingredient'} has been deleted`, 400, 'INGREDIENT_UNAVAILABLE');
+    const short = plan.filter((p) => p.it.currentStock < p.need);
+    if (short.length) {
+      const list = short.map((p) => `${p.it.name} (need ${p.need}, have ${p.it.currentStock})`).join('; ');
+      throw new ApiError(`Not enough stock for: ${list}`, 400, 'INSUFFICIENT_STOCK');
+    }
+    const now = new Date().toISOString();
+    const label = note?.trim() ? `${r.name} x ${n}: ${note.trim()}` : `${r.name} x ${n}`;
+    const created = [];
+    const alerts = [];
+    plan.forEach(({ it, need }) => {
+      const before = it.currentStock;
+      const after = round3(before - need);
+      it.currentStock = after;
+      it.updatedAt = now;
+      const m = {
+        id: newId('mv'), itemId: it.id, itemName: it.name, unitCode: unitOf(it), movementType: 'OUT', reason: 'DAILY_USAGE',
+        quantityDelta: -need, stockBefore: before, stockAfter: after, supplierId: null, supplierName: null,
+        unitCostAtTime: it.unitCost, note: label, createdAt: now,
+      };
+      movements.push(m);
+      created.push(m);
+      if (after <= it.reorderLevel) alerts.push({ itemId: it.id, itemName: it.name, stockAfter: after, stockStatus: computeStatus(after, it.reorderLevel) });
+    });
+    save();
+    return ok({ recipe: { id: r.id, name: r.name }, servings: n, movements: created, alerts, alertTriggered: alerts.length > 0 });
   },
 };

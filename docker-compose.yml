@@ -14,7 +14,9 @@ services:
     volumes:
       - freshbrew_pgdata:/var/lib/postgresql/data
       - ./server/database/migrations/001_init_core_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
-      - ./server/database/seeds/001_dev_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql
+      - ./server/database/migrations/002_add_recipes.sql:/docker-entrypoint-initdb.d/02_recipes_schema.sql
+      - ./server/database/seeds/001_dev_seed.sql:/docker-entrypoint-initdb.d/03_seed.sql
+      - ./server/database/seeds/002_recipes_seed.sql:/docker-entrypoint-initdb.d/04_recipes_seed.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-freshbrew}"]
       interval: 5s

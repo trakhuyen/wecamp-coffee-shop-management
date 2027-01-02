@@ -9,7 +9,7 @@ jest.unstable_mockModule("../../src/config/db.js", () => ({
 }));
 
 const { default: app } = await import("../../src/app.js");
-const { usageStatsQuerySchema } = await import("../../src/modules/dashboard/dashboard.schemas.js");
+const { usageStatsQuerySchema } = await import("../../src/validations/dashboard.validation.js");
 
 beforeEach(() => {
   query.mockReset();
