@@ -12,10 +12,11 @@ This document explains how the FreshBrew backend connects to PostgreSQL, execute
 | **Node.js Driver** | `pg` (`node-postgres`), no ORM | `server/src/config/db.js` |
 | **Connection Model** | Shared `pg.Pool` via `DATABASE_URL` | `server/src/config/db.js` |
 | **Transaction Helper** | `withTransaction(work)` (`BEGIN` / `COMMIT` / `ROLLBACK` / `release`) | `server/src/config/transaction.js` |
-| **SQL Layer** | Isolated in `*.repository.js` (parameterized `$1, $2, ...`) | `server/src/modules/*/*.repository.js` |
-| **Concurrency Control** | Pessimistic row-level locking (`SELECT ... FOR UPDATE` and `FOR SHARE`) | `server/src/modules/movements/movement.repository.js` |
+| **SQL Layer** | Isolated in `*.repository.js` (parameterized `$1, $2, ...`) | `server/src/repositories/*.repository.js` |
+| **Concurrency Control** | Pessimistic row-level locking (`SELECT ... FOR UPDATE` and `FOR SHARE`) | `server/src/repositories/movement.repository.js` |
 | **Phase 1 Core Scope** | 6 tables (`users`, `categories`, `units`, `suppliers`, `inventory_items`, `stock_movements`) | `docs/architecture/erd-core.dbml` |
-| **Stage 2 Target** | 11-table extended schema adding variant-level versioned BOM, unit conversions, POS deduction, and delivery expiry (`database-architecture-stage2.md`) | `docs/architecture/erd-scalability.dbml` |
+| **Current Runtime (`001` + `002`)** | 8 tables (adds flat `recipes` and `recipe_lines` via `002_add_recipes.sql`) | `server/database/migrations/002_add_recipes.sql` |
+| **Stage 2 Target (`003`)** | 12-table extended schema evolving `002` recipes into variant-level versioned BOM, unit conversions, idempotent POS deduction (`pos_order_deductions`), and delivery expiry (`database-architecture-stage2.md`) | `docs/architecture/erd-scalability.dbml` |
 
 ---
 
@@ -23,7 +24,7 @@ This document explains how the FreshBrew backend connects to PostgreSQL, execute
 
 FreshBrew connects to PostgreSQL directly through `node-postgres` (`pg`) without an ORM. All connection setup lives in `server/src/config/db.js`:
 
-1. **Fail-Fast Configuration (`config/env.js`):** On startup, the server validates that `DATABASE_URL` is present before opening any port.
+1. **Fail-Fast Configuration (`config/env.js`):** On startup, the server validates that both `DATABASE_URL` and `JWT_SECRET` are present before opening any port.
 2. **Connection Pooling (`pg.Pool`):** A single `Pool` instance manages reusable TCP connections to PostgreSQL:
    - **Standard reads and single-statement writes** call `query(text, params)`, which borrows an available connection for one statement and returns it immediately.
    - **Multi-statement transactions** borrow a dedicated `PoolClient` via `pool.connect()` inside `withTransaction(work)` so every statement runs on the same database session.
@@ -186,8 +187,8 @@ Indexes in `001_init_core_schema.sql` target the exact predicates and sort order
 
 ## 8. Migrations and Test Database Isolation
 
-- **Plain SQL Schema (`server/database/migrations/001_init_core_schema.sql`):** Wrapped in `BEGIN ... COMMIT` with `IF NOT EXISTS` guards so schema initialization is atomic, readable, and reproducible without ORM migration lock-in.
-- **Per-Suite Integration Test Databases (`server/tests/helpers/testDatabase.js`):** Integration tests never touch the local development/demo database. Each test suite creates and resets its own isolated database matching `^freshbrew_test_[a-z_]+$`, verifies `SELECT current_database()` as a safety guard, rebuilds `public` from `001_init_core_schema.sql`, and exercises real PostgreSQL locks and constraints via Supertest.
+- **Plain SQL Migrations (`server/database/migrations/`):** Ordered SQL files (`001_init_core_schema.sql`, `002_add_recipes.sql`, etc.), each wrapped in `BEGIN ... COMMIT` with `IF NOT EXISTS` guards so schema initialization is atomic, readable, and reproducible without ORM migration lock-in.
+- **Per-Suite Integration Test Databases (`server/tests/helpers/testDatabase.js`):** Integration tests never touch the local development/demo database. Each test suite creates and resets its own isolated database matching `^freshbrew_test_[a-z_]+$`, verifies `SELECT current_database()` as a safety guard, rebuilds `public` by executing **every `.sql` migration file in `server/database/migrations/` in sorted name order** (not just `001`), and exercises real PostgreSQL locks and constraints via Supertest.
 
 ---
 
@@ -202,11 +203,15 @@ Indexes in `001_init_core_schema.sql` target the exact predicates and sort order
 | **Why is `stock_movements` append-only instead of editing `current_stock` directly?** | Direct stock edits destroy accountability. Blocking `currentStock` in `PUT /items/:id` and requiring an `IN`, `OUT`, or `ADJUST` transaction guarantees that every stock change records *who* made it, *when*, *why*, and the exact `stock_before` → `stock_after` delta. |
 | **Why soft delete items and suppliers instead of `ON DELETE CASCADE`?** | `CASCADE` would erase past deliveries and consumption records whenever a seasonal ingredient or former supplier is retired, corrupting historical cost and usage reports. Soft delete (`deleted_at`) hides retired records from daily workflows while keeping the ledger intact. |
 
-### 9.2 How Stage 1 Scales to Stage 2 (`erd-scalability.dbml`)
-The 6 core tables are designed as a stable foundation so Stage 2 expands to 11 tables without breaking Phase 1 SQL or API contracts (full details in [database-architecture-stage2.md](database-architecture-stage2.md)):
+### 9.2 How Current Baseline (`001` + `002`) Scales to Stage 2 (`003` / `erd-scalability.dbml`)
+On `main`, FreshBrew already runs an **8-table baseline** (`001_init_core_schema.sql` + `002_add_recipes.sql`, adding flat `recipes` and `recipe_lines` with `POST /api/v1/recipes/:id/prepare` writing `OUT` / `DAILY_USAGE`). Stage 2 expands this baseline to **12 tables** via migration `003_upgrade_pos_and_versioned_bom.sql` without breaking inventory or recipe workflows (full details in [database-architecture-stage2.md](database-architecture-stage2.md)):
 
-1. **Variant-Level Versioned BOM and Unit Conversions (`products`, `product_variants`, `recipe_versions`, `recipe_lines`, `unit_conversions`):**
-   - Links drink variants (for example, *Medium 12oz* vs. *Large 16oz*) to immutable `recipe_versions` (`is_current = TRUE`) and normalized `recipe_lines`, converting barista dosing units (`g`, `ml`) into warehouse units (`kg`, `L`) via `unit_conversions`.
-   - On a POS sale, the backend aggregates ingredient quantities, locks affected `inventory_items` rows in deterministic UUID order (`ORDER BY id ASC FOR UPDATE`) to prevent deadlocks, and inserts `OUT` (`RECIPE_DEDUCTION`) rows into `stock_movements` linked to `recipe_version_id` and `audit_metadata` (`JSONB`).
-2. **Delivery Shelf-Life Tracking (`stock_movements.expires_at`):**
+1. **Variant-Level Versioned BOM & Unit Conversions (`products`, `product_variants`, `recipe_versions`, `recipe_lines`, `unit_conversions`):**
+   - Backfills existing `002` `recipes` into `products` + a default `'Standard'` variant + `recipe_versions` (`version_number = 1`, `is_current = TRUE`), and upgrades `recipe_lines` in-place via `ALTER TABLE` (preserving `item_id` and adding `recipe_version_id`, `recipe_unit_id`).
+   - Widens stock and ledger quantity columns from `NUMERIC(12, 3)` to `NUMERIC(14, 6)` so fine dosing conversions (`g` → `kg`, `ml` → `L` via `unit_conversions`) stay exact down to sub-gram amounts (e.g., `0.4 g = 0.000400 kg`).
+   - Protects active ingredients against accidental soft-deletion at the service layer (`item.service.js` blocks archiving with `409 INGREDIENT_IN_ACTIVE_RECIPE` if referenced by an active `recipe_version`).
+2. **Idempotent POS Deduction (`pos_order_deductions` + Two-Tier Aggregation):**
+   - Serializes concurrent POS retries at transaction start by inserting `pos_order_id` (`UNIQUE`) into `pos_order_deductions` with `ON CONFLICT DO NOTHING RETURNING id`, blocking duplicates even if a recipe flips from `v1` to `v2` mid-flight.
+   - Aggregates demand per `item_id` for deterministic row locking (`ORDER BY id ASC FOR UPDATE`) and stock updates, then writes chained `OUT` (`RECIPE_DEDUCTION`) rows in `stock_movements` per `(item_id, recipe_version_id)` so `stock_before` → `stock_after` and `recipe_version_id` stay exact.
+3. **Delivery Shelf-Life Tracking (`stock_movements.expires_at`):**
    - Adds nullable `expires_at` on `IN` deliveries (and `audit_metadata` batch context) to power upcoming-expiry alerts without altering `inventory_items.current_stock` as the single source of truth.

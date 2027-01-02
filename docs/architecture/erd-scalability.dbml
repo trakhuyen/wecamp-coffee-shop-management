@@ -1,13 +1,13 @@
-// Extended 11-table ERD (DBML) — Phase 1 Core (6 tables) + Stage 2 POS & Versioned BOM (5 tables)
+// Extended 12-table ERD (DBML) — Core Inventory (6 tables from 001) + Stage 2 POS & Versioned BOM (6 tables via 003, evolving 002 recipes/recipe_lines)
 
 Project FreshBrew_Full_Scalability {
   database_type: 'PostgreSQL'
-  Note: 'FreshBrew - Full Architecture: Phase 1 Core Inventory (6 tables) + Stage 2 POS & Versioned Variant-Level BOM (5 tables)'
+  Note: 'FreshBrew - Stage 2 Scalability Architecture (12 tables): Evolves the 8-table baseline (001 core + 002 recipes) via 003 into Variant-Level Versioned BOM, Unit Conversions, Idempotent POS Deduction, and Shelf-Life Tracking'
 }
 
-// =========================================================
-// GROUP 1: CORE INVENTORY (PHASE 1 - ACTIVE IN PRODUCTION)
-// =========================================================
+// =========================================================================
+// GROUP 1: CORE INVENTORY (001 BASELINE - WIDENED & EXTENDED ADDITIVELY IN 003)
+// =========================================================================
 
 Table users {
   id uuid [pk, default: `gen_random_uuid()`]
@@ -41,7 +41,7 @@ Table suppliers {
 
 Table units {
   id uuid [pk, default: `gen_random_uuid()`]
-  code varchar(20) [unique, not null, note: 'Storage units (kg, L, pcs, bottle) and recipe units (g, ml, shot)']
+  code varchar(20) [unique, not null, note: 'Storage units (kg, L, pcs, bottle) and recipe dosing units (g, ml, shot)']
   name varchar(50) [not null]
   created_at timestamptz [not null, default: `now()`]
 }
@@ -50,13 +50,13 @@ Table inventory_items {
   id uuid [pk, default: `gen_random_uuid()`]
   category_id uuid [not null, ref: > categories.id, note: 'ON DELETE RESTRICT']
   default_supplier_id uuid [null, ref: > suppliers.id, note: 'ON DELETE RESTRICT (use soft delete on suppliers)']
-  unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; base stock storage unit (e.g., kg, L)']
+  unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; base warehouse storage unit (e.g., kg, L)']
   sku varchar(50) [not null, note: 'Partial Unique Index idx_items_sku_active WHERE deleted_at IS NULL']
   name varchar(150) [not null]
-  current_stock numeric(12, 3) [not null, default: 0, note: 'CHECK (current_stock >= 0)']
-  reorder_level numeric(12, 3) [not null, default: 0, note: 'CHECK (reorder_level >= 0)']
+  current_stock numeric(14, 6) [not null, default: 0, note: 'Stage 2 (003): widened from numeric(12, 3) for sub-gram POS deductions; CHECK (current_stock >= 0)']
+  reorder_level numeric(14, 6) [not null, default: 0, note: 'Stage 2 (003): widened from numeric(12, 3); CHECK (reorder_level >= 0)']
   unit_cost numeric(12, 2) [not null, default: 0, note: 'CHECK (unit_cost >= 0); Weighted Average Cost per base unit']
-  deleted_at timestamptz [null, note: 'Soft delete: preserves historical ledger integrity']
+  deleted_at timestamptz [null, note: 'Soft delete: service blocks archiving if item is in an active recipe_version (is_current = true)']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 
@@ -71,12 +71,13 @@ Table stock_movements {
   item_id uuid [not null, ref: > inventory_items.id, note: 'ON DELETE RESTRICT']
   supplier_id uuid [null, ref: > suppliers.id, note: 'ON DELETE RESTRICT; delivery supplier attribution']
   recipe_version_id uuid [null, ref: > recipe_versions.id, note: 'Stage 2 (ON DELETE RESTRICT): exact recipe version for automated POS deductions']
+  pos_order_deduction_id uuid [null, ref: > pos_order_deductions.id, note: 'Stage 2 (ON DELETE RESTRICT): links all ledger rows deducted for one POS receipt']
   created_by uuid [not null, ref: > users.id, note: 'ON DELETE RESTRICT']
   movement_type varchar(20) [not null, note: 'CHECK: IN | OUT | ADJUST']
   reason varchar(50) [not null, note: 'CHECK: DELIVERY | DAILY_USAGE | WASTE | SPOILAGE | CORRECTION | INITIAL_STOCK | RECIPE_DEDUCTION']
-  quantity_delta numeric(12, 3) [not null, note: 'CHECK (quantity_delta <> 0); expressed in inventory_items.unit_id']
-  stock_before numeric(12, 3) [not null, note: 'CHECK (stock_before >= 0)']
-  stock_after numeric(12, 3) [not null, note: 'CHECK (stock_after >= 0) AND stock_after = stock_before + quantity_delta']
+  quantity_delta numeric(14, 6) [not null, note: 'Stage 2 (003): widened from numeric(12, 3); CHECK (quantity_delta <> 0); expressed in inventory_items.unit_id']
+  stock_before numeric(14, 6) [not null, note: 'Stage 2 (003): widened from numeric(12, 3); CHECK (stock_before >= 0)']
+  stock_after numeric(14, 6) [not null, note: 'Stage 2 (003): widened from numeric(12, 3); CHECK (stock_after >= 0) AND stock_after = stock_before + quantity_delta']
   unit_cost_at_time numeric(12, 2) [null, note: 'CHECK (unit_cost_at_time IS NULL OR unit_cost_at_time >= 0)']
   expires_at timestamptz [null, note: 'Stage 2: optional batch expiry date recorded on IN deliveries for shelf-life alerts']
   note text [null, note: 'Human-readable operator note (Phase 1 compatible)']
@@ -87,18 +88,19 @@ Table stock_movements {
     (item_id, created_at) [name: 'idx_movements_item_date']
     (movement_type, created_at) [name: 'idx_movements_type_date']
     (recipe_version_id, created_at) [name: 'idx_movements_recipe_date']
+    (pos_order_deduction_id, item_id, recipe_version_id) [unique, name: 'idx_movements_pos_deduction_uq', note: 'Partial UNIQUE WHERE reason = RECIPE_DEDUCTION; one ledger row per (item_id, recipe_version_id) per POS order']
   }
 }
 
-// ==============================================================
-// GROUP 2: STAGE 2 EXPANSION (POS & VERSIONED VARIANT-LEVEL BOM)
-// ==============================================================
+// =========================================================================
+// GROUP 2: STAGE 2 EXPANSION (003 MIGRATION FROM 002 RECIPES -> VERSIONED BOM & POS)
+// =========================================================================
 
 Table unit_conversions {
   id uuid [pk, default: `gen_random_uuid()`]
-  from_unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; recipe unit (e.g., g, ml)']
-  to_unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; stock storage unit (e.g., kg, L); CHECK (from_unit_id <> to_unit_id)']
-  multiplier numeric(12, 6) [not null, note: 'CHECK (multiplier > 0); stock_qty = recipe_qty * multiplier (e.g., 0.001000 for g -> kg)']
+  from_unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; recipe dosing unit (e.g., g, ml)']
+  to_unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; warehouse storage unit (e.g., kg, L); CHECK (from_unit_id <> to_unit_id)']
+  multiplier numeric(12, 6) [not null, note: 'CHECK (multiplier > 0); stock_qty = round_6(recipe_qty * multiplier) (e.g., 0.001000 for g -> kg)']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
@@ -108,9 +110,11 @@ Table unit_conversions {
 
 Table products {
   id uuid [pk, default: `gen_random_uuid()`]
-  name varchar(150) [not null, note: 'Base menu item name (e.g., Oat Milk Latte)']
+  name varchar(150) [not null, note: 'Base menu item name (e.g., Oat Milk Latte); backfilled from 002 recipes.name']
   category varchar(100) [null, note: 'Menu group (e.g., Espresso Based, Tea, Bakery)']
-  is_active boolean [not null, default: true]
+  description text [null, note: 'Preserved from 002 recipes.description']
+  image_url varchar(255) [null, note: 'Preserved from 002 recipes.image_url']
+  is_active boolean [not null, default: true, note: 'Backfilled from (recipes.deleted_at IS NULL) in migration 003']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 }
@@ -119,8 +123,8 @@ Table product_variants {
   id uuid [pk, default: `gen_random_uuid()`]
   product_id uuid [not null, ref: > products.id, note: 'ON DELETE RESTRICT']
   sku varchar(50) [unique, not null, note: 'POS variant SKU (e.g., LAT-OAT-M, LAT-OAT-L)']
-  variant_name varchar(100) [not null, note: 'Size / temperature option (e.g., Medium 12oz Iced)']
-  base_price numeric(12, 2) [not null, note: 'CHECK (base_price >= 0)']
+  variant_name varchar(100) [not null, note: 'Size / temperature option (e.g., Standard, Medium 12oz Iced)']
+  base_price numeric(12, 2) [not null, default: 0, note: 'CHECK (base_price >= 0)']
   is_active boolean [not null, default: true]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
@@ -134,7 +138,7 @@ Table recipe_versions {
   id uuid [pk, default: `gen_random_uuid()`]
   variant_id uuid [not null, ref: > product_variants.id, note: 'ON DELETE RESTRICT']
   created_by uuid [not null, ref: > users.id, note: 'ON DELETE RESTRICT']
-  version_number int [not null, default: 1, note: 'CHECK (version_number >= 1); increments on each published recipe revision']
+  version_number int [not null, default: 1, note: 'CHECK (version_number >= 1); existing 002 recipes migrate as version_number = 1']
   is_current boolean [not null, default: true, note: 'Partial Unique Index idx_recipe_versions_current ON (variant_id) WHERE is_current = true']
   effective_from timestamptz [not null, default: `now()`]
   ingredients_snapshot jsonb [not null, note: 'Immutable point-in-time BOM snapshot (items, quantities, units, cost at publish)']
@@ -142,19 +146,32 @@ Table recipe_versions {
 
   indexes {
     (variant_id, version_number) [unique, name: 'idx_recipe_versions_variant_ver']
+    variant_id [name: 'idx_recipe_versions_current', note: 'Partial UNIQUE WHERE is_current = true']
   }
 }
 
 Table recipe_lines {
   id uuid [pk, default: `gen_random_uuid()`]
-  recipe_version_id uuid [not null, ref: > recipe_versions.id, note: 'ON DELETE RESTRICT; immutable once version is published']
-  inventory_item_id uuid [not null, ref: > inventory_items.id, note: 'ON DELETE RESTRICT']
-  recipe_unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; dosing unit (e.g., g, ml)']
-  quantity numeric(12, 3) [not null, note: 'CHECK (quantity > 0); required amount per 1 unit of product_variant']
+  recipe_version_id uuid [not null, ref: > recipe_versions.id, note: 'ON DELETE RESTRICT; evolved via ALTER TABLE from 002 recipe_lines.recipe_id']
+  item_id uuid [not null, ref: > inventory_items.id, note: 'ON DELETE RESTRICT; preserves exact column name from 002_add_recipes.sql']
+  recipe_unit_id uuid [not null, ref: > units.id, note: 'ON DELETE RESTRICT; dosing unit (e.g., g, ml); backfilled from inventory_items.unit_id in 003']
+  quantity numeric(14, 6) [not null, note: 'Stage 2 (003): widened from numeric(12, 3); CHECK (quantity > 0); amount per 1 unit of product_variant']
 
   indexes {
-    (recipe_version_id, inventory_item_id) [unique, name: 'idx_recipe_lines_version_item']
-    inventory_item_id [name: 'idx_recipe_lines_item']
+    (recipe_version_id, item_id) [unique, name: 'uq_recipe_lines_version_item']
+    item_id [name: 'idx_recipe_lines_item']
+  }
+}
+
+Table pos_order_deductions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pos_order_id varchar(100) [unique, not null, note: 'External POS receipt ID; inserted first in tx (ON CONFLICT DO NOTHING) to block duplicate retries even across recipe version changes']
+  created_by uuid [not null, ref: > users.id, note: 'ON DELETE RESTRICT; POS service account or staff operator']
+  order_payload jsonb [null, note: 'Immutable POS request snapshot (variant SKUs and quantities sold)']
+  created_at timestamptz [not null, default: `now()`, note: 'Recorded via clock_timestamp()']
+
+  indexes {
+    created_at [name: 'idx_pos_order_deductions_date']
   }
 }
 
@@ -167,10 +184,11 @@ TableGroup Phase1_Core_Inventory {
   stock_movements
 }
 
-TableGroup Phase2_BOM_And_POS_Expansion {
+TableGroup Stage2_POS_And_Versioned_BOM {
   unit_conversions
   products
   product_variants
   recipe_versions
   recipe_lines
+  pos_order_deductions
 }
