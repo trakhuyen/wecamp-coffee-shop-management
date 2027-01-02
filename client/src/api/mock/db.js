@@ -221,6 +221,9 @@ function validateRecipe({ name, lines }, id) {
     else if (new Set(lines.map((l) => l.itemId)).size !== lines.length) fields.lines = 'Each ingredient can appear only once';
   }
   if (Object.keys(fields).length) throw new ApiError('Validation failed', 400, 'VALIDATION_ERROR', fields);
+  // Same as the API: every ingredient must exist and not be deleted.
+  const missing = (lines ?? []).map((l) => l.itemId).filter((itemId) => !items.some((x) => x.id === itemId && !x.deletedAt));
+  if (missing.length) throw new ApiError(`Ingredient not found: ${missing.join(', ')}`, 404, 'NOT_FOUND');
   const clash = name && recipes.some((r) => !r.deletedAt && r.id !== id && r.name.toLowerCase() === String(name).trim().toLowerCase());
   if (clash) throw new ApiError('An active recipe with this name already exists', 409, 'DUPLICATE_RECIPE', { name: 'Name already used' });
 }
