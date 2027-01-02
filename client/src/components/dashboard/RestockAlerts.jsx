@@ -39,7 +39,7 @@ export default function RestockAlerts({ items, onStockIn }) {
           {shown.map((it) => {
             const out = it.stockStatus === 'OUT';
             return (
-              <li key={it.id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${out ? 'bg-out-bg' : 'bg-low-bg'}`}>
+              <li key={it.id} className="flex items-center gap-3 rounded-2xl bg-cream-100 px-4 py-3">
                 <Icon name="alert" size={20} className={out ? 'text-out-fg' : 'text-low-fg'} />
                 <div className="min-w-0 flex-1">
                   <Link to={`/inventory/${it.id}`} className="block truncate text-sm font-semibold text-ink-900 hover:underline" title={it.name}>
