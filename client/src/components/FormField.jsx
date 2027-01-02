@@ -4,7 +4,7 @@ export default function FormField({ id, label, required, error, hint, children }
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-ink-900">
         {label}
-        {required && <span aria-hidden="true"> *</span>}
+        {required && <span aria-hidden="true" className="text-out-fg"> *</span>}
       </label>
       {children}
       {error ? (
