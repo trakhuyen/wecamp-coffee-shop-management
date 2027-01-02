@@ -10,7 +10,8 @@ export default function RecipeCard({ recipe, onPrepare, onEdit, onDelete }) {
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      <RecipeImage src={recipe.imageUrl} alt={recipe.name} className="h-40 w-full" />
+      {/* key: a new path gets a fresh image, so a fixed path shows without reloading the page. */}
+      <RecipeImage key={recipe.imageUrl} src={recipe.imageUrl} alt={recipe.name} className="h-40 w-full" />
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
