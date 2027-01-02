@@ -22,15 +22,14 @@ export default function Recipes() {
   const [deleting, setDeleting] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
+  // Ingredients are loaded each time the form opens, so one deleted in Inventory is not offered.
   const openForm = async (recipe) => {
-    if (!items) {
-      try {
-        const page = await listItems({ limit: MAX_LIST_LIMIT, sortBy: 'name' });
-        setItems(page.rows);
-      } catch (err) {
-        toast.error(err.message);
-        return;
-      }
+    try {
+      const page = await listItems({ limit: MAX_LIST_LIMIT, sortBy: 'name' });
+      setItems(page.rows);
+    } catch (err) {
+      toast.error(err.message);
+      return;
     }
     setEditing(recipe);
   };
@@ -43,7 +42,16 @@ export default function Recipes() {
   };
 
   const prepare = async (input) => {
-    const result = await prepareRecipe(preparing.id, input);
+    let result;
+    try {
+      result = await prepareRecipe(preparing.id, input);
+    } catch (err) {
+      // Stock may have changed since the dialog opened: show the latest numbers next to the error.
+      const fresh = await recipes.reload();
+      const current = fresh?.find((r) => r.id === preparing.id);
+      if (current) setPreparing(current);
+      throw err;
+    }
     setPreparing(null);
     toast.success(`Prepared ${result.servings} x ${result.recipe.name}`);
     if (result.alertTriggered) {
